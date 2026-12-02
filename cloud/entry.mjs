@@ -3,6 +3,11 @@ import { digest, token } from './security.mjs';
 import { request } from './request.mjs';
 const STATE_SHEET = '_database';
 let engine;
+export function sqlEngine() {
+  if (!engine) { engine = {}; initSqlJs(engine); }
+  if (!engine.Database) throw Error('ENGINE_INITIALIZATION');
+  return engine;
+}
 const readableTables = ['projects','areas','cohorts','members','enrollments','courses','sessions','attendance','allocations','expenses'];
 const out = value => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 const signed = bytes => Array.from(bytes, b => b > 127 ? b - 256 : b);
@@ -20,9 +25,7 @@ function load(ss) {
   const compressed = Utilities.base64Decode(values.join(''));
   const bytes = Uint8Array.from(Utilities.ungzip(Utilities.newBlob(compressed)).getBytes(), x => x & 255);
   if (digest(bytes) !== checksum) throw Error('DATABASE_CHECKSUM');
-  if (!engine) { engine = {}; initSqlJs(engine); }
-  if (!engine.Database) throw Error('ENGINE_INITIALIZATION');
-  return new Database(engine, bytes);
+  return new Database(sqlEngine(), bytes);
 }
 function commit(ss, db, bytes) {
   const compressed = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(signed(bytes))).getBytes());

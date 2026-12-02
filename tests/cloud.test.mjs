@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {randomUUID,randomBytes} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {openDatabase,insert,now} from '../server/db.mjs';
 import {hashPassword,encrypt} from '../server/security.mjs';
@@ -15,7 +15,7 @@ function fixture() {
  vm.runInContext(readFileSync('build/apps-script/SqlEngine.js','utf8'),context);
  vm.runInContext(readFileSync('build/apps-script/Code.js','utf8'),context);
  // Import schema and seed with the same migrations; all SQL executes in asm.js.
- vm.runInContext('var config={};initSqlJs(config);var db=new CloudApp.Database(config)',context);
+ vm.runInContext('var config=CloudApp.sqlEngine();var db=new CloudApp.Database(config)',context);
  const db = context.db;
  for (const p of ['001_initial.sql','002_revisions.sql']) db.exec(readFileSync('migrations/'+p,'utf8'));
  const u = native.prepare('SELECT * FROM users').get(); insert(db,'users',{username:u.username,display_name:u.display_name,password_hash:u.password_hash,role:u.role,permissions:u.permissions,created_at:u.created_at});native.close();
@@ -60,4 +60,36 @@ test('Cloud registration enforces unique numbering, scope and persistence',()=>{
  assert.equal(f.db.prepare('SELECT count(*) n FROM members').get().n,2);
  assert.equal(f.call('/members/'+a.data.id+'/health-snapshots','GET',{},token).status,403);
  f.db.close();
+});
+test('Sheets transport commits atomically, retains data on write failure and fails closed on checksum damage',()=>{
+ const f=fixture(),ctx=f.context;
+ const blob=v=>{const bytes=typeof v==='string'?Buffer.from(v):Buffer.from(v);return {getBytes:()=>Array.from(bytes),getDataAsString:()=>bytes.toString('utf8')};};
+ Object.assign(ctx.Utilities,{newBlob:blob,gzip:b=>blob(gzipSync(Buffer.from(b.getBytes()))),ungzip:b=>blob(gunzipSync(Buffer.from(b.getBytes())))});
+ const bytes=f.db.export();const checksum=createHash('sha256').update(bytes).digest('hex');
+ let sheets=new Map([['_database',{id:100,values:[[checksum],[gzipSync(bytes).toString('base64')]]}],['instructions',{id:1,values:[['Private database']]}]]),failWrite=false,lockAvailable=true,locks=0;
+ const props=new Map([['SPREADSHEET_ID','test-id']]);
+ ctx.PropertiesService={getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v)})};
+ const sheet=(name,data)=>({getSheetId:()=>data.id,getLastRow:()=>data.values.length,getMaxRows:()=>data.values.length,getMaxColumns:()=>data.values[0].length,getRange:()=>({getValues:()=>data.values})});
+ ctx.SpreadsheetApp={openById:()=>({getId:()=> 'test-id',getSheetByName:name=>sheets.has(name)?sheet(name,sheets.get(name)):null,getSheets:()=>[...sheets].map(([name,data])=>sheet(name,data))})};
+ ctx.LockService={getScriptLock:()=>({tryLock:()=>{if(lockAvailable){locks++;return true;}return false;},releaseLock:()=>{locks--;}})};
+ ctx.ContentService={MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>s})};ctx.ScriptApp={getOAuthToken:()=> 'private-test-token'};
+ ctx.UrlFetchApp={fetch:(url,options)=>{
+  assert.ok(url.startsWith('https://sheets.googleapis.com/'));assert.equal(locks,1);
+  if(failWrite)return {getResponseCode:()=>503};
+  const next=new Map([...sheets].map(([k,v])=>[k,structuredClone(v)]));
+  for(const r of JSON.parse(options.payload).requests){
+    if(r.addSheet){const p=r.addSheet.properties;next.set(p.title,{id:p.sheetId,values:[]});}
+    if(r.updateCells){const data=[...next.values()].find(v=>v.id===r.updateCells.range.sheetId);data.values=r.updateCells.rows.map(row=>row.values.map(c=>c.userEnteredValue.stringValue??c.userEnteredValue.numberValue));}
+  }
+  sheets=next;return {getResponseCode:()=>200};
+ }};
+ const post=(e)=>JSON.parse(ctx.CloudApp.post({postData:{contents:JSON.stringify(e)}}));
+ const login={method:'POST',path:'/auth/login',body:{username:'cloud-admin',password:pass}};
+ failWrite=true;assert.equal(post(login).status,503);assert.equal(locks,0);
+ assert.equal(sheets.get('_database').values[0][0],checksum);
+ failWrite=false;const logged=post(login);assert.equal(logged.ok,true);assert.ok(logged.data.session_token);
+ assert.ok(sheets.has('members'));assert.equal(sheets.get('members').values.length,1);assert.equal(sheets.has('users'),false);
+ const me=post({method:'GET',path:'/me',sessionToken:logged.data.session_token});assert.equal(me.data.user.username,'cloud-admin');
+ lockAvailable=false;assert.equal(post(login).error.code,'BUSY');lockAvailable=true;
+ sheets.get('_database').values[0][0]='corrupt';assert.equal(post(login).status,503);assert.equal(locks,0);f.db.close();
 });

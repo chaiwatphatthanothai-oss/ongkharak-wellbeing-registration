@@ -103,6 +103,6 @@ node scripts/manage.mjs verify-backup backups/pilot-backup.sqlite
 
 ยังต้องให้ผู้รับผิดชอบยืนยันปี/ตำบล/รุ่น/ตารางจริง รายละเอียดหลักสูตร วงเงิน นโยบายส่วนบุคคล ฐานการเก็บ ระยะเก็บ ผู้เข้าถึง และผู้ดูแลระบบ จากนั้นทดลองกับเจ้าหน้าที่ก่อนเปิดรับข้อมูลจริง
 
-โฮสต์ต้องเป็นเครื่องเดียวที่มี persistent disk สำหรับ SQLite ไม่ใช้ serverless/หลาย replicas กับไฟล์เดียวกัน ให้ reverse proxy ทำ HTTPS และกำหนด `NODE_ENV=production`, `APP_ORIGIN=https://...`, `SECURE_COOKIE=true` ใช้ encrypted volume กับฐานและสำรอง จำกัดสิทธิ์ OS ให้ผู้ดูแลที่จำเป็น ไม่มีการผูกบริการเสียเงินหรือ deploy ในงานนี้
+หากเลือกโหมด Node ให้ใช้ persistent disk สำหรับ SQLite และ HTTPS reverse proxy โดยตั้ง `NODE_ENV=production`, `APP_ORIGIN=https://...`, `SECURE_COOKIE=true` ส่วนโหมดฟรีบน GitHub Pages ใช้ Google Sheets เป็นที่เก็บข้อมูลตาม FREE_HOSTING.md ไม่มีบริการเสียเงินที่เปิดให้อัตโนมัติ
 
 ดู [สถาปัตยกรรม/API](docs/ARCHITECTURE.md), [คู่มือเจ้าหน้าที่](docs/STAFF_GUIDE.md), [ข้อจำกัดและงานก่อนเปิดจริง](docs/KNOWN_LIMITATIONS.md) และ [แหล่งข้อมูล](docs/ASSETS.md)

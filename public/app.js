@@ -1702,9 +1702,13 @@ document.addEventListener("click", async (e) => {
     toast(err.message);
   }
 });
-try {
-  await loadMeta();
-  await render();
-} catch (e) {
-  renderLogin(e.code === "UNAUTHENTICATED" ? "" : e.message);
+if (window.ONG_CONFIG?.mode === "cloud" && !cloudSession) {
+  renderLogin();
+} else {
+  try {
+    await loadMeta();
+    await render();
+  } catch (e) {
+    renderLogin(e.code === "UNAUTHENTICATED" ? "" : e.message);
+  }
 }

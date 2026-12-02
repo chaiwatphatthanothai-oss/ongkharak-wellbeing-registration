@@ -11,3 +11,5 @@ build/
 .cloud-*
 docs/reference-*
 docs/specification.txt
+
+.pnpm-store/
