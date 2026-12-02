@@ -14,12 +14,17 @@ const publicFiles = new Set([
   "/config.js",
   "/style.css",
   "/assets/logo.png",
+  "/assets/fonts/Sarabun-Regular.ttf",
+  "/assets/fonts/Sarabun-Bold.ttf",
+  "/assets/fonts/Prompt-Regular.ttf",
+  "/assets/fonts/Prompt-Bold.ttf",
 ]);
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".png": "image/png",
+  ".ttf": "font/ttf",
 };
 const json = (res, status, data) => {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });

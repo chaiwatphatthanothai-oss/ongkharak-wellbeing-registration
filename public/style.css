@@ -1,4 +1,32 @@
 @charset "UTF-8";
+@font-face {
+  font-family: "Sarabun";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/Sarabun-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Sarabun";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/Sarabun-Bold.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Prompt";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/Prompt-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Prompt";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/Prompt-Bold.ttf") format("truetype");
+}
 .context-summary {
   display: none;
 }
@@ -13,7 +41,9 @@
   }
 }
 :root {
-  font-family: "Thonburi", "Leelawadee UI", Tahoma, Arial, sans-serif;
+  --font-body: "Sarabun", "Leelawadee UI", Tahoma, sans-serif;
+  --font-heading: "Prompt", "Sarabun", Tahoma, sans-serif;
+  font-family: var(--font-body);
   color: #203e4c;
   background: #f4f7f8;
   font-size: 16px;
@@ -74,7 +104,7 @@ p {
 }
 h1 {
   font-size: 30px;
-  letter-spacing: -0.5px;
+  letter-spacing: 0;
   line-height: 1.5;
   color: #193b4b;
 }
@@ -83,6 +113,21 @@ h2 {
 }
 h3 {
   font-size: 17px;
+}
+h1,
+h2,
+h3,
+button,
+.btn,
+.nav-label,
+.eyebrow {
+  font-family: var(--font-heading);
+}
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.5;
 }
 .muted {
   color: var(--muted);
@@ -488,7 +533,8 @@ h3 {
   background: #f8eef4;
 }
 .stat-value {
-  font-family: Arial, "Thonburi", sans-serif;
+  font-family: var(--font-heading);
+  font-variant-numeric: tabular-nums;
   font-size: 34px;
   line-height: 1.2;
   color: #213f4f;
@@ -558,7 +604,7 @@ h3 {
 .date-block strong {
   font-size: 30px;
   line-height: 1.2;
-  font-family: Arial;
+  font-family: var(--font-heading);
 }
 .date-block span {
   font-size: 12px;
@@ -654,7 +700,8 @@ progress::-webkit-progress-value {
   font-size: 12px;
 }
 .domain-count {
-  font-family: Arial;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: #5f7c89;
 }
@@ -799,7 +846,8 @@ tbody tr:hover {
   background: #fbfdfe;
 }
 .number {
-  font-family: Arial, sans-serif;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
   color: #1b86aa;
   font-weight: 600;
   letter-spacing: 0.4px;
@@ -1129,7 +1177,7 @@ dialog::backdrop {
   border: 0;
 }
 .budget-amount {
-  font-family: Arial, "Thonburi", sans-serif;
+  font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
 }
 .negative {
