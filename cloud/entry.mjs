@@ -15,37 +15,46 @@ const properties = () => PropertiesService.getScriptProperties();
 function spreadsheet() {
   const id = properties().getProperty('SPREADSHEET_ID');
   if (!id) throw Error('NOT_CONFIGURED');
-  return SpreadsheetApp.openById(id);
+  return {getId: () => id};
 }
 function load(ss) {
-  const sheet = ss.getSheetByName(STATE_SHEET);
-  if (!sheet) throw Error('DATABASE_MISSING');
-  const values = sheet.getRange(1,1,sheet.getLastRow(),1).getValues().flat();
+  // One remote read, instead of opening a sheet and fetching its dimensions first.
+  const values = (Sheets.Spreadsheets.Values.get(ss.getId(), "'_database'!A:A", {valueRenderOption:'UNFORMATTED_VALUE'}).values || []).flat();
+  if (values.length < 2) throw Error('DATABASE_MISSING');
   const checksum = values.shift();
   const compressed = Utilities.base64Decode(values.join(''));
   const bytes = Uint8Array.from(Utilities.ungzip(Utilities.newBlob(compressed, 'application/x-gzip', 'database.sqlite.gz')).getBytes(), x => x & 255);
   if (digest(bytes) !== checksum) throw Error('DATABASE_CHECKSUM');
   return new Database(sqlEngine(), bytes);
 }
-function commit(ss, db, bytes) {
+function projections(db, tables = readableTables) {
+  return Object.fromEntries(tables.map(table => {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(x => x.name);
+    const rows = db.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
+    return [table, [columns, ...rows.map(row => columns.map(k => row[k]))]];
+  }));
+}
+function commit(ss, db, bytes, before = {}) {
   const compressed = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(signed(bytes), 'application/octet-stream', 'database.sqlite')).getBytes());
   const chunks = compressed.match(/.{1,40000}/g) || [];
   const state = [[digest(bytes)], ...chunks.map(x => [x])];
   const requests = [];
-  let nextId = Math.max(...ss.getSheets().map(sheet => sheet.getSheetId())) + 1;
+  const sheets = Sheets.Spreadsheets.get(ss.getId(), {fields:'sheets.properties'}).sheets.map(s => s.properties);
+  let nextId = Math.max(0,...sheets.map(sheet => sheet.sheetId)) + 1;
   function write(title, values, hidden = false) {
-    const sheet = ss.getSheetByName(title);
-    const id = sheet ? sheet.getSheetId() : nextId++;
+    const sheet = sheets.find(s => s.title === title);
+    const id = sheet ? sheet.sheetId : nextId++;
     const rowCount = Math.max(values.length,2), columnCount = Math.max(values[0].length,1);
     if (!sheet) requests.push({addSheet:{properties:{sheetId:id,title,hidden,gridProperties:{rowCount,columnCount}}}});
-    else requests.push({updateSheetProperties:{properties:{sheetId:id,hidden,gridProperties:{rowCount:Math.max(rowCount,sheet.getMaxRows()),columnCount:Math.max(columnCount,sheet.getMaxColumns())}},fields:'hidden,gridProperties.rowCount,gridProperties.columnCount'}});
+    else requests.push({updateSheetProperties:{properties:{sheetId:id,hidden,gridProperties:{rowCount:Math.max(rowCount,sheet.gridProperties.rowCount),columnCount:Math.max(columnCount,sheet.gridProperties.columnCount)}},fields:'hidden,gridProperties.rowCount,gridProperties.columnCount'}});
     requests.push({updateCells:{range:{sheetId:id},rows:values.map(row => ({values:row.map(value => ({userEnteredValue: typeof value === 'number' ? {numberValue:value} : {stringValue: value == null ? '' : String(value)}}))})),fields:'userEnteredValue'}});
   }
   write(STATE_SHEET,state,true);
-  for (const table of readableTables) {
-    const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(x => x.name);
-    const rows = db.prepare(`SELECT * FROM ${table}`).all();
-    write(table,[columns,...rows.map(row => columns.map(k => row[k]))]);
+  const tables = readableTables.filter(table => before !== null || !sheets.some(s => s.title === table));
+  for (const [table, values] of Object.entries(projections(db,tables))) {
+    // Auth, audit and export operations need only the private snapshot; unchanged
+    // readable tables stay untouched. Compare values to also catch FK cascades.
+    if (!sheets.some(s => s.title === table) || JSON.stringify(values) !== JSON.stringify(before?.[table])) write(table,values);
   }
   const payload = JSON.stringify({requests});
   // Keep a bounded atomic write; a failure leaves the prior snapshot intact.
@@ -65,9 +74,13 @@ export function post(e) {
     if (!locked) return out({ok:false,status:503,error:{code:'BUSY',message:'ระบบกำลังบันทึกข้อมูล กรุณาลองอีกครั้งด้วยรายการเดิม'}});
     const ss = spreadsheet(); db = load(ss);
     const before = db.prepare('SELECT total_changes() n').get().n;
+    // GET and authentication/export routes may write private audit/session state,
+    // but cannot change any of the readable business tables.
+    const privateOnly = envelope.method === 'GET' || ['/auth/login','/auth/logout','/auth/password','/exports','/activity-exports'].includes(envelope.path);
+    const beforeProjections = privateOnly ? null : projections(db);
     const result = request(db,envelope,{healthKey:properties().getProperty('HEALTH_KEY')});
     // Persist failed-login counters and read audit events as well as successful writes.
-    if (db.prepare('SELECT total_changes() n').get().n !== before) commit(ss,db,db.export());
+    if (db.prepare('SELECT total_changes() n').get().n !== before) commit(ss,db,db.export(),beforeProjections);
     return out(result);
   } catch (error) {
     console.error('Cloud request failed',error.name);

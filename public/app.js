@@ -226,6 +226,10 @@ async function api(path, { method = "GET", body, key, raw = false } = {}) {
   }
   return json.data;
 }
+async function apiMany(paths) {
+  const requests = paths.map(path => {const url = new URL(path,location.origin);return {path:url.pathname,query:Object.fromEntries(url.searchParams)};});
+  return api('/read-batch?' + new URLSearchParams({requests:JSON.stringify(requests)}));
+}
 function pill(status) {
   const color = ["present", "active", "open", "posted", "ready"].includes(
     status,
@@ -274,8 +278,8 @@ function renderLogin(message = "") {
   $("#root").innerHTML =
     `<div class="login-page"><section class="login-brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><span class="eyebrow">ONGKHARAK MODEL</span><h1>เรียนรู้ เติมความสุข<br>ให้ทุกช่วงวัย</h1><p>ระบบบริหารหลักสูตรการพัฒนาสุขภาวะผู้สูงอายุ<br>โครงการขับเคลื่อนการพัฒนาสุขภาวะองค์รวม<br>ตามแนว มศว โมเดล (องครักษ์)</p><div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span></div></section><main class="login-form-wrap" id="main"><form class="login-form" id="login-form"><div class="lock-label">${icon("lock")} สำหรับทีมเจ้าหน้าที่มหาวิทยาลัย</div><h2>ยินดีต้อนรับ</h2><p class="muted small">เข้าสู่ระบบเพื่อดูแลการเรียนรู้ของผู้สูงอายุ</p><div class="error ${message ? "" : "hidden"}" id="login-error" role="alert">${esc(message)}</div>${field("username", "ชื่อบัญชีผู้ใช้งาน", "", "text", 'required autocomplete="username"')}${field("password", "รหัสผ่าน", "", "password", 'required autocomplete="current-password"')}<button type="submit" class="btn primary">เข้าสู่ระบบ ${icon("arrow")}</button><p class="footnote">ผู้สูงอายุและวิทยากรไม่ต้องมีบัญชี<br>หากเข้าใช้ไม่ได้ กรุณาติดต่อผู้ดูแลโครงการ</p></form></main></div>`;
 }
-async function loadMeta() {
-  state.meta = await api("/me");
+async function loadMeta(metadata) {
+  state.meta = metadata || await api("/me");
   csrf = state.meta.csrf_token;
   if (!state.meta.projects.some((p) => p.id === state.project))
     state.project = state.meta.projects[0]?.id || null;
@@ -357,17 +361,7 @@ async function render() {
   }
 }
 async function overviewPage() {
-  const [report, sessions, courses] = await Promise.all([
-    api(
-      "/reports/summary?" +
-        new URLSearchParams({
-          project_id: state.project,
-          cohort_id: state.cohort,
-        }),
-    ),
-    api("/sessions?cohort_id=" + state.cohort),
-    api(`/cohorts/${state.cohort}/courses`),
-  ]);
+  const {report,sessions,courses,roster} = await api('/views/overview?' + new URLSearchParams({project_id:state.project,cohort_id:state.cohort}));
   state.pageData = { report, sessions, courses };
   const s = report.summary,
     current =
@@ -375,10 +369,6 @@ async function overviewPage() {
       sessions.find((s) => s.status === "planned"),
     c = state.meta.cohorts.find((x) => x.id === state.cohort),
     closed = sessions.filter((s) => s.status === "closed").length;
-  let roster =
-    current?.status === "open"
-      ? await api(`/sessions/${current.id}/roster`)
-      : null;
   return (
     pageHead(
       "ภาพรวมโครงการ",
@@ -437,10 +427,9 @@ function memberTable(items) {
       );
 }
 async function checkinPage() {
-  const sessions = await api("/sessions?cohort_id=" + state.cohort);
-  if (!sessions.some((s) => s.id === state.session))
-    state.session =
-      (sessions.find((s) => s.status === "open") || sessions[0])?.id || null;
+  const view = await api('/views/checkin?' + new URLSearchParams({cohort_id:state.cohort,session_id:state.session || ''}));
+  const sessions = view.sessions;
+  state.session = view.roster?.session.id || null;
   if (!state.session)
     return (
       pageHead(
@@ -449,7 +438,7 @@ async function checkinPage() {
       ) +
       `<div class="card">${empty("ยังไม่มีครั้งจัดเรียน", "เพิ่มตารางในหน้ารายวิชาและกิจกรรม", btn("จัดการรายวิชา", "go-courses", "book"))}</div>`
     );
-  const data = await api(`/sessions/${state.session}/roster`);
+  const data = view.roster;
   state.pageData = { ...data, sessions };
   const { session: s, counts } = data;
   return (
@@ -512,9 +501,9 @@ function rosterTable(data) {
       );
 }
 async function coursesPage() {
-  const [courses, sessions] = await Promise.all([
-    api(`/cohorts/${state.cohort}/courses`),
-    api("/sessions?cohort_id=" + state.cohort),
+  const [courses, sessions] = await apiMany([
+    `/cohorts/${state.cohort}/courses`,
+    "/sessions?cohort_id=" + state.cohort,
   ]);
   state.pageData = { courses, sessions };
   return (
@@ -550,10 +539,7 @@ async function healthPage() {
       ) +
       `<div class="card">${empty("บัญชีนี้ไม่มีสิทธิ์อ่านข้อมูลสุขภาพ", "ผู้จัดการโครงการต้องได้รับสิทธิ์สุขภาพเพิ่มเติมเช่นเดียวกับเจ้าหน้าที่ทั่วไป")}</div>`
     );
-  const [members, policies] = await Promise.all([
-    api("/members?cohort_id=" + state.cohort),
-    api("/privacy-policies"),
-  ]);
+  const [members, policies] = await apiMany(["/members?cohort_id=" + state.cohort, "/privacy-policies"]);
   if (!members.items.some((m) => m.id === state.healthMember))
     state.healthMember = members.items[0]?.id || null;
   const health =
@@ -715,11 +701,7 @@ async function settingsPage() {
     audit = [],
     requests = [];
   if (meta.user.role === "admin")
-    [users, audit, requests] = await Promise.all([
-      api("/users"),
-      api("/audit-events"),
-      api("/data-requests"),
-    ]);
+    [users, audit, requests] = await apiMany(["/users", "/audit-events", "/data-requests"]);
   state.pageData = { users, audit, requests };
   return (
     pageHead(
@@ -1444,7 +1426,7 @@ document.addEventListener("submit", async (e) => {
     try {
       const result = await api("/auth/login", { method: "POST", body: d });
       csrf = result.csrf_token;
-      await loadMeta();
+      await loadMeta(result.metadata);
       await render();
     } catch (err) {
       $("#login-error").textContent = err.message;

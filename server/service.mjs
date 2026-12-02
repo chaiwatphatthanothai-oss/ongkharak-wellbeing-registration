@@ -1329,6 +1329,30 @@ export class Service {
     this.log("create", "health", hid);
     return { id: hid, recorded_on: on };
   }
+  readBatch(encoded) {
+    let requests;
+    try { requests = JSON.parse(encoded); } catch { fail(422,'INVALID_BATCH','รายการอ่านข้อมูลไม่ถูกต้อง'); }
+    if (!Array.isArray(requests) || !requests.length || requests.length > 20)
+      fail(422,'INVALID_BATCH','อ่านข้อมูลได้ครั้งละ 1–20 รายการ');
+    for (const r of requests) {
+      if (!r || typeof r.path !== 'string' || !/^\/[a-z0-9/-]+$/.test(r.path) || r.path==='/read-batch' || r.method && r.method!=='GET' || !r.query || typeof r.query!=='object' || Array.isArray(r.query))
+        fail(422,'INVALID_BATCH','รองรับเฉพาะการอ่านข้อมูล ไม่รองรับคำขอซ้อน');
+    }
+    return requests.map(r => this.dispatch('GET',r.path,{},r.query));
+  }
+  overviewView(query) {
+    const cohort = this.cohort(query.cohort_id);
+    if (query.project_id && Number(query.project_id)!==cohort.project_id) fail(422,'FILTER_MISMATCH','รุ่นไม่อยู่ในโครงการที่เลือก');
+    const sessions = this.sessions(cohort.id), courses = this.courses(cohort.id);
+    const current = sessions.find(s=>s.status==='open') || sessions.find(s=>s.status==='planned');
+    return {report:this.report({project_id:cohort.project_id,cohort_id:cohort.id}),sessions,courses,
+      roster:current?.status==='open' ? this.roster(current.id) : null};
+  }
+  checkinView(query) {
+    const sessions = this.sessions(query.cohort_id);
+    const selected = sessions.find(s=>s.id===Number(query.session_id)) || sessions.find(s=>s.status==='open') || sessions[0];
+    return {sessions, roster:selected ? this.roster(selected.id) : null};
+  }
   exportActivity(filters, format) {
     choice(format, ['document', 'csv'], 'รูปแบบเอกสาร');
     const report = activityRoster(this, filters);
@@ -1672,6 +1696,9 @@ export class Service {
         /^\/reports\/(summary|attendance-matrix)$/,
         () => this.report(query),
       ],
+      ["GET", /^\/read-batch$/, () => this.readBatch(query.requests)],
+      ["GET", /^\/views\/overview$/, () => this.overviewView(query)],
+      ["GET", /^\/views\/checkin$/, () => this.checkinView(query)],
       ["GET", /^\/users$/, () => this.users()],
       ["GET", /^\/reports\/activity-options$/, () => activityOptions(this, query)],
       ["POST", /^\/users$/, () => this.createUser(b)],

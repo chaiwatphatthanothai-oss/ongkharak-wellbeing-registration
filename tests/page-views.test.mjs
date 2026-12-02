@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fixture} from './helpers.mjs';
+import {Service} from '../server/service.mjs';
+const spec=(name,fn)=>test(name,()=>{const f=fixture();try{fn(f);}finally{f.close();}});
+spec('Combined page views retain the data and fresh attendance of individual reads',f=>{
+ const m=f.member(),c=f.course(),ss=f.session(c);f.open(ss);
+ const q={cohort_id:f.cohort.id,project_id:f.project.id};
+ let view=f.s.dispatch('GET','/views/overview',{},q);
+ assert.deepEqual(view.sessions,f.s.sessions(f.cohort.id));assert.deepEqual(view.courses,f.s.courses(f.cohort.id));
+ assert.deepEqual(view.report.summary,f.s.report(q).summary);assert.equal(view.roster.counts.present,0);
+ f.run(()=>f.s.checkIn(ss.id,{enrollment_id:m.enrollment.id,source:'live'}));
+ view=f.s.dispatch('GET','/views/checkin',{},q);assert.equal(view.roster.counts.present,1);
+ assert.equal(f.s.dispatch('GET','/views/overview',{},q).roster.counts.present,1);
+ const empty=f.run(()=>f.s.createCohort({project_id:f.project.id,area_id:f.area.id,name:'Empty'}));
+ assert.deepEqual(f.s.checkinView({cohort_id:empty.id}),{sessions:[],roster:null});
+});
+spec('Batched reads enforce original permissions and reject nested or mutating calls',f=>{
+ const course=f.course(),ss=f.session(course);
+ const requests=[{path:`/cohorts/${f.cohort.id}/courses`,query:{}},{path:'/sessions',query:{cohort_id:f.cohort.id}}];
+ const encode=JSON.stringify;
+ assert.deepEqual(f.s.readBatch(encode(requests)),[f.s.courses(f.cohort.id),f.s.sessions(f.cohort.id)]);
+ const staff=new Service(f.db,{...f.user,role:'staff',permissions:'[]'});
+ assert.throws(()=>staff.readBatch(encode(requests)),e=>e.code==='OUT_OF_SCOPE');
+ assert.throws(()=>staff.readBatch(encode([{path:'/users',query:{}}])),e=>e.code==='FORBIDDEN');
+ assert.throws(()=>staff.overviewView({cohort_id:f.cohort.id}),e=>e.code==='OUT_OF_SCOPE');
+ assert.throws(()=>staff.checkinView({cohort_id:f.cohort.id,session_id:ss.id}),e=>e.code==='OUT_OF_SCOPE');
+ for(const value of ['bad','{}','[]',encode(Array(21).fill(requests[0])),encode([{path:'/read-batch',query:{}}]),encode([{path:'/projects',method:'POST',query:{}}]),encode([{path:'/sessions?x=1',query:{}}])]) assert.throws(()=>f.s.readBatch(value),e=>e.code==='INVALID_BATCH');
+ assert.throws(()=>f.s.overviewView({cohort_id:f.cohort.id,project_id:999}),e=>e.code==='FILTER_MISMATCH');
+});

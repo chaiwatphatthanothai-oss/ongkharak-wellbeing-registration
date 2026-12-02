@@ -6,7 +6,8 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {openDatabase,insert,now} from '../server/db.mjs';
 import {hashPassword,encrypt} from '../server/security.mjs';
-const pass = 'Test-password-2026!';
+// Credentials are generated for isolated in-memory fixtures; never used remotely.
+const pass = 'Fixture-' + randomUUID();
 const hash = hashPassword(pass);
 function fixture() {
  const native = openDatabase(':memory:');
@@ -28,6 +29,9 @@ test('Cloud runtime authenticates Node scrypt hashes, rejects anonymous access, 
  assert.equal(f.call('/me').status,401);
  const token=f.login();assert.ok(token.length>=64);
  assert.equal(f.call('/me','GET',{},token).data.user.username,'cloud-admin');
+ const bootstrap=f.call('/auth/login','POST',{username:'cloud-admin',password:pass}).data;
+ assert.equal(bootstrap.metadata.user.username,'cloud-admin');assert.equal(bootstrap.metadata.csrf_token,bootstrap.csrf_token);
+ assert.equal('password_hash' in bootstrap.metadata.user,false);
  assert.equal(f.call('/auth/logout','POST',{},token).ok,true);
  assert.equal(f.call('/me','GET',{},token).status,401);f.db.close();
 });
@@ -72,14 +76,19 @@ test('Sheets transport commits atomically, retains data on write failure and fai
  const sheet=(name,data)=>({getSheetId:()=>data.id,getLastRow:()=>data.values.length,getMaxRows:()=>data.values.length,getMaxColumns:()=>data.values[0].length,getRange:()=>({getValues:()=>data.values})});
  ctx.SpreadsheetApp={openById:()=>({getId:()=> 'test-id',getSheetByName:name=>sheets.has(name)?sheet(name,sheets.get(name)):null,getSheets:()=>[...sheets].map(([name,data])=>sheet(name,data))})};
  ctx.LockService={getScriptLock:()=>({tryLock:()=>{if(lockAvailable){locks++;return true;}return false;},releaseLock:()=>{locks--;}})};
- ctx.ContentService={MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>s})};ctx.ScriptApp={getOAuthToken:()=> 'private-test-token'};
- ctx.Sheets={Spreadsheets:{batchUpdate:(options,id)=>{
+ ctx.ContentService={MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>s})};
+ let lastWritten=[], readCalls=0;
+ ctx.Sheets={Spreadsheets:{
+  Values:{get:(id,range)=>{assert.equal(id,'test-id');assert.equal(range,"'_database'!A:A");readCalls++;return {values:structuredClone(sheets.get('_database').values)};}},
+  get:(id,options)=>{assert.equal(options.fields,'sheets.properties');return {sheets:[...sheets].map(([title,v])=>({properties:{title,sheetId:v.id,gridProperties:{rowCount:Math.max(v.values.length,2),columnCount:v.values[0]?.length||1}}}))};},
+  batchUpdate:(options,id)=>{
+  lastWritten=[];
   assert.equal(id,'test-id');assert.equal(locks,1);
   if(failWrite)throw Error('Simulated unavailable Sheets service');
   const next=new Map([...sheets].map(([k,v])=>[k,structuredClone(v)]));
   for(const r of options.requests){
     if(r.addSheet){const p=r.addSheet.properties;next.set(p.title,{id:p.sheetId,values:[]});}
-    if(r.updateCells){const data=[...next.values()].find(v=>v.id===r.updateCells.range.sheetId);data.values=r.updateCells.rows.map(row=>row.values.map(c=>c.userEnteredValue.stringValue??c.userEnteredValue.numberValue));}
+    if(r.updateCells){const data=[...next.values()].find(v=>v.id===r.updateCells.range.sheetId);data.values=r.updateCells.rows.map(row=>row.values.map(c=>c.userEnteredValue.stringValue??c.userEnteredValue.numberValue));lastWritten.push([...next].find(([k,v])=>v===data)[0]);}
   }
   sheets=next;return {};
  }}};
@@ -90,6 +99,13 @@ test('Sheets transport commits atomically, retains data on write failure and fai
  failWrite=false;const logged=post(login);assert.equal(logged.ok,true);assert.ok(logged.data.session_token);
  assert.ok(sheets.has('members'));assert.equal(sheets.get('members').values.length,1);assert.equal(sheets.has('users'),false);
  const me=post({method:'GET',path:'/me',sessionToken:logged.data.session_token});assert.equal(me.data.user.username,'cloud-admin');
+ const readsBefore=readCalls;post({method:'GET',path:'/me',sessionToken:logged.data.session_token});assert.equal(readCalls-readsBefore,1);
+ assert.equal(post(login).ok,true);assert.deepEqual(lastWritten,['_database']);
+ const project=post({method:'POST',path:'/projects',body:{fiscal_year:2570,name:'Changed projection'},sessionToken:logged.data.session_token,idempotencyKey:'projection-project'});
+ assert.equal(project.ok,true);assert.deepEqual(lastWritten,['_database','projects']);
+ assert.equal(sheets.get('projects').values[1][2],'Changed projection');
+ const batch=post({method:'GET',path:'/read-batch',sessionToken:logged.data.session_token,query:{requests:JSON.stringify([{path:'/me',query:{}},{path:'/reports/activity-options',query:{project_id:project.data.id}}])}});
+ assert.equal(batch.ok,true);assert.equal(batch.data.length,2);
  lockAvailable=false;assert.equal(post(login).error.code,'BUSY');lockAvailable=true;
  sheets.get('_database').values[0][0]='corrupt';assert.equal(post(login).status,503);assert.equal(locks,0);f.db.close();
 });

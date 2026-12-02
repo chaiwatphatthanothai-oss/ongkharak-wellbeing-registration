@@ -181,7 +181,7 @@ export function createApp(db, config = {}) {
           "Set-Cookie",
           `ong_session=${raw}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${config.secureCookie ? "; Secure" : ""}`,
         );
-        json(res, 200, { data: { csrf_token: csrf } });
+        json(res, 200, { data: { csrf_token: csrf, metadata: {...new Service(db,u,config).metadata(),csrf_token:csrf} } });
         return;
       }
       if (!auth) fail(401, "UNAUTHENTICATED", "กรุณาเข้าสู่ระบบใหม่");

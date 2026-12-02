@@ -30,7 +30,7 @@ export function request(db, envelope, config) {
       const raw = token(), csrf = token();
       insert(db,'auth_sessions',{token_hash:digest(raw),user_id:user.id,csrf_token:csrf,expires_at:new Date(time+8*3600000).toISOString()});
       audit(db,user,'login','auth',user.id);
-      return {ok:true,data:{session_token:raw,csrf_token:csrf}};
+      return {ok:true,data:{session_token:raw,csrf_token:csrf,metadata:{...new Service(db,user,config).metadata(),csrf_token:csrf}}};
     }
     if (!auth) fail(401,'UNAUTHENTICATED','กรุณาเข้าสู่ระบบใหม่');
     const user = {id:auth.user_id,username:auth.username,display_name:auth.display_name,role:auth.role,permissions:auth.permissions};
