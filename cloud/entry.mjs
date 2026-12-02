@@ -23,12 +23,12 @@ function load(ss) {
   const values = sheet.getRange(1,1,sheet.getLastRow(),1).getValues().flat();
   const checksum = values.shift();
   const compressed = Utilities.base64Decode(values.join(''));
-  const bytes = Uint8Array.from(Utilities.ungzip(Utilities.newBlob(compressed)).getBytes(), x => x & 255);
+  const bytes = Uint8Array.from(Utilities.ungzip(Utilities.newBlob(compressed, 'application/x-gzip', 'database.sqlite.gz')).getBytes(), x => x & 255);
   if (digest(bytes) !== checksum) throw Error('DATABASE_CHECKSUM');
   return new Database(sqlEngine(), bytes);
 }
 function commit(ss, db, bytes) {
-  const compressed = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(signed(bytes))).getBytes());
+  const compressed = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(signed(bytes), 'application/octet-stream', 'database.sqlite')).getBytes());
   const chunks = compressed.match(/.{1,40000}/g) || [];
   const state = [[digest(bytes)], ...chunks.map(x => [x])];
   const requests = [];

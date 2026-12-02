@@ -63,8 +63,8 @@ test('Cloud registration enforces unique numbering, scope and persistence',()=>{
 });
 test('Sheets transport commits atomically, retains data on write failure and fails closed on checksum damage',()=>{
  const f=fixture(),ctx=f.context;
- const blob=v=>{const bytes=typeof v==='string'?Buffer.from(v):Buffer.from(v);return {getBytes:()=>Array.from(bytes),getDataAsString:()=>bytes.toString('utf8')};};
- Object.assign(ctx.Utilities,{newBlob:blob,gzip:b=>blob(gzipSync(Buffer.from(b.getBytes()))),ungzip:b=>blob(gunzipSync(Buffer.from(b.getBytes())))});
+ const blob=(v,contentType)=>{const bytes=typeof v==='string'?Buffer.from(v):Buffer.from(v);return {getContentType:()=>contentType,getBytes:()=>Array.from(bytes),getDataAsString:()=>bytes.toString('utf8')};};
+ Object.assign(ctx.Utilities,{newBlob:blob,gzip:b=>{assert.ok(b.getContentType());return blob(gzipSync(Buffer.from(b.getBytes())));},ungzip:b=>{assert.equal(b.getContentType(),'application/x-gzip');return blob(gunzipSync(Buffer.from(b.getBytes())));}});
  const bytes=f.db.export();const checksum=createHash('sha256').update(bytes).digest('hex');
  let sheets=new Map([['_database',{id:100,values:[[checksum],[gzipSync(bytes).toString('base64')]]}],['instructions',{id:1,values:[['Private database']]}]]),failWrite=false,lockAvailable=true,locks=0;
  const props=new Map([['SPREADSHEET_ID','test-id']]);
