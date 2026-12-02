@@ -1,0 +1,24 @@
+{
+  "name": "ongkharak-wellbeing-registration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.0 <25"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "test": "node scripts/build-cloud.mjs && node --test tests/*.test.mjs",
+    "setup": "node --env-file-if-exists=.env scripts/manage.mjs init",
+    "demo": "node scripts/demo.mjs",
+    "backup": "node --env-file-if-exists=.env scripts/manage.mjs backup",
+    "build:cloud": "node scripts/build-cloud.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "3.1.3",
+    "@noble/ciphers": "1.3.0",
+    "@noble/hashes": "1.8.0",
+    "esbuild": "0.25.12",
+    "sql.js": "1.13.0"
+  }
+}
