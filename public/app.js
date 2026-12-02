@@ -124,6 +124,10 @@ const today = () =>
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+function currentFiscalYear(day = today()) {
+  const [year, month] = day.split("-").map(Number);
+  return year + 543 + (month >= 10 ? 1 : 0);
+}
 const baht = (v) =>
   v == null
     ? "ยังไม่กำหนด"
@@ -273,6 +277,10 @@ function showDialog(title, content, handler = null, submit = "บันทึก
   if (!$("#dialog").open) $("#dialog").showModal();
 }
 function renderLogin(message = "") {
+  state.project = null;
+  state.cohort = null;
+  state.session = null;
+  state.page = "overview";
   state.activityReport = null;
   state.activityOptions = null;
   $("#root").innerHTML =
@@ -282,7 +290,7 @@ async function loadMeta(metadata) {
   state.meta = metadata || await api("/me");
   csrf = state.meta.csrf_token;
   if (!state.meta.projects.some((p) => p.id === state.project))
-    state.project = state.meta.projects[0]?.id || null;
+    state.project = (state.meta.projects.find((p) => p.fiscal_year === currentFiscalYear()) || state.meta.projects[0])?.id || null;
   const cohorts = state.meta.cohorts.filter(
     (c) => c.project_id === state.project,
   );
