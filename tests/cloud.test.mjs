@@ -73,16 +73,16 @@ test('Sheets transport commits atomically, retains data on write failure and fai
  ctx.SpreadsheetApp={openById:()=>({getId:()=> 'test-id',getSheetByName:name=>sheets.has(name)?sheet(name,sheets.get(name)):null,getSheets:()=>[...sheets].map(([name,data])=>sheet(name,data))})};
  ctx.LockService={getScriptLock:()=>({tryLock:()=>{if(lockAvailable){locks++;return true;}return false;},releaseLock:()=>{locks--;}})};
  ctx.ContentService={MimeType:{JSON:'json'},createTextOutput:s=>({setMimeType:()=>s})};ctx.ScriptApp={getOAuthToken:()=> 'private-test-token'};
- ctx.UrlFetchApp={fetch:(url,options)=>{
-  assert.ok(url.startsWith('https://sheets.googleapis.com/'));assert.equal(locks,1);
-  if(failWrite)return {getResponseCode:()=>503};
+ ctx.Sheets={Spreadsheets:{batchUpdate:(options,id)=>{
+  assert.equal(id,'test-id');assert.equal(locks,1);
+  if(failWrite)throw Error('Simulated unavailable Sheets service');
   const next=new Map([...sheets].map(([k,v])=>[k,structuredClone(v)]));
-  for(const r of JSON.parse(options.payload).requests){
+  for(const r of options.requests){
     if(r.addSheet){const p=r.addSheet.properties;next.set(p.title,{id:p.sheetId,values:[]});}
     if(r.updateCells){const data=[...next.values()].find(v=>v.id===r.updateCells.range.sheetId);data.values=r.updateCells.rows.map(row=>row.values.map(c=>c.userEnteredValue.stringValue??c.userEnteredValue.numberValue));}
   }
-  sheets=next;return {getResponseCode:()=>200};
- }};
+  sheets=next;return {};
+ }}};
  const post=(e)=>JSON.parse(ctx.CloudApp.post({postData:{contents:JSON.stringify(e)}}));
  const login={method:'POST',path:'/auth/login',body:{username:'cloud-admin',password:pass}};
  failWrite=true;assert.equal(post(login).status,503);assert.equal(locks,0);

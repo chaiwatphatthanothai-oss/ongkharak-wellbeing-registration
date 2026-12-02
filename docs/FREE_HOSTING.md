@@ -7,7 +7,7 @@
 - ลงทะเบียน เช็กชื่อ งบประมาณ และจัดการบัญชีผ่านเว็บไซต์เท่านั้น
 - ตาราง projects, areas, cohorts, members, enrollments, courses, sessions, attendance, allocations, expenses เป็นสำเนาอ่านได้ที่อัปเดตทุกครั้งที่บันทึก การแก้เซลล์โดยตรงไม่เปลี่ยนฐานข้อมูล และจะถูกแทนที่เมื่อมีการบันทึกครั้งต่อไป
 - แท็บซ่อน `_database` คือฐานข้อมูลหลัก SQLite ที่บีบอัด แบ่งเป็นเซลล์ และตรวจ SHA-256 ห้ามแก้ไขหรือลบ
-- Apps Script ใช้ ScriptLock ครอบการอ่าน ตรวจสิทธิ์ และเขียนทั้งคำขอ การอัปเดต snapshot และตารางอ่านได้ใช้ Sheets batchUpdate แบบ atomic
+- Apps Script ใช้ ScriptLock ครอบการอ่าน ตรวจสิทธิ์ และเขียนทั้งคำขอ การอัปเดต snapshot และตารางอ่านได้ใช้ Advanced Sheets service (Sheets.Spreadsheets.batchUpdate) แบบ atomic
 - รหัสผ่านเก็บเป็น scrypt hash ในฐานข้อมูลส่วนตัว ไม่มีในหน้าเว็บหรือ GitHub ข้อมูลสุขภาพเข้ารหัส AES-GCM ด้วย HEALTH_KEY ใน Script Properties
 - การเข้าสู่ระบบเก็บเฉพาะ session token ใน sessionStorage ของแท็บ อายุไม่เกิน 8 ชั่วโมง ออกจากระบบจะเพิกถอน token ฝั่งเซิร์ฟเวอร์
 - ผู้ดูแลเริ่มต้นไม่มีสิทธิ์สุขภาพโดยปริยาย ต้องตั้งนโยบายและกำหนดสิทธิ์ก่อนรับข้อมูลสุขภาพ
@@ -16,7 +16,7 @@
 
 1. ใช้ Node.js 24 และ `pnpm install --frozen-lockfile`
 2. `pnpm run build:cloud` สร้าง build/apps-script (ไม่ส่งขึ้น GitHub)
-3. ใช้ clasp เชื่อมบัญชีเจ้าของและโครงการ Apps Script เปิด Apps Script API ที่ https://script.google.com/home/usersettings ถ้าจำเป็น
+3. Manifest เปิด Advanced Sheets service และขอเฉพาะสิทธิ์ Google Sheets ใช้ clasp เชื่อมบัญชีเจ้าของและโครงการ Apps Script เปิด Apps Script API ที่ https://script.google.com/home/usersettings ถ้าจำเป็น
 4. ตั้ง Script Properties: SPREADSHEET_ID และ HEALTH_KEY (hex 64 ตัว ห้ามเผยแพร่) นำ snapshot ฐานข้อมูลที่มีผู้ดูแลแล้วใส่ชีตตามรูปแบบใน cloud/entry.mjs
 5. รันฟังก์ชัน setupProduction ใน editor เพื่อตรวจฐานข้อมูลและสร้างตารางอ่านได้ (ฟังก์ชันนี้อยู่ใน Setup.js เฉพาะ deployment ไม่ใช่ API สาธารณะ)
 6. Deploy เป็น Web app, Execute as Me, Who has access Anyone การเปิด API สาธารณะไม่ได้เปิดฐานข้อมูล: ทุกข้อมูลและการเปลี่ยนแปลงยังต้องตรวจบัญชีและสิทธิ์ในระบบ

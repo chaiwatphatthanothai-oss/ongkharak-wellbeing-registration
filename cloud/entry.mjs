@@ -50,10 +50,9 @@ function commit(ss, db, bytes) {
   const payload = JSON.stringify({requests});
   // Keep a bounded atomic write; a failure leaves the prior snapshot intact.
   if (Utilities.newBlob(payload).getBytes().length > 8 * 1024 * 1024) throw Error('STORAGE_LIMIT');
-  const response = UrlFetchApp.fetch('https://sheets.googleapis.com/v4/spreadsheets/' + ss.getId() + ':batchUpdate', {
-    method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},payload,muteHttpExceptions:true,
-  });
-  if (response.getResponseCode() !== 200) throw Error('STORAGE_WRITE_FAILED');
+  // Advanced Sheets service enables the API in the default Apps Script project.
+  // All snapshot and projection changes are applied atomically by one batchUpdate.
+  Sheets.Spreadsheets.batchUpdate({requests}, ss.getId());
 }
 export function post(e) {
   const lock = LockService.getScriptLock();

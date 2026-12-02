@@ -15,6 +15,6 @@ const result = await build({entryPoints:['cloud/entry.mjs'],bundle:true,write:fa
  }); }}]});
 const polyfill = `if(typeof TextEncoder==='undefined'){globalThis.TextEncoder=class {encode(s){return Uint8Array.from(unescape(encodeURIComponent(s)),c=>c.charCodeAt(0));}};}\n`;
 writeFileSync(dir+'/Code.js',polyfill + result.outputFiles[0].text + '\nfunction doGet(e){return CloudApp.get(e);}\nfunction doPost(e){return CloudApp.post(e);}\n');
-writeFileSync(dir+'/appsscript.json',JSON.stringify({timeZone:'Asia/Bangkok',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',oauthScopes:['https://www.googleapis.com/auth/spreadsheets','https://www.googleapis.com/auth/script.external_request'],webapp:{access:'ANYONE_ANONYMOUS',executeAs:'USER_DEPLOYING'}},null,2));
+writeFileSync(dir+'/appsscript.json',JSON.stringify({timeZone:'Asia/Bangkok',exceptionLogging:'STACKDRIVER',runtimeVersion:'V8',dependencies:{enabledAdvancedServices:[{userSymbol:'Sheets',serviceId:'sheets',version:'v4'}]},oauthScopes:['https://www.googleapis.com/auth/spreadsheets'],webapp:{access:'ANYONE_ANONYMOUS',executeAs:'USER_DEPLOYING'}},null,2));
 copyFileSync('node_modules/sql.js/LICENSE','cloud/SQLJS-LICENSE.txt');
 console.log('Built Google Apps Script bundle');
