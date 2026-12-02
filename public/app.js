@@ -1,3 +1,4 @@
+import { activityDocumentMarkup } from "./activity-documents.js";
 const $ = (s, root = document) => root.querySelector(s);
 const esc = (v) =>
   String(v ?? "").replace(
@@ -47,6 +48,7 @@ const nav = [
   ["health", "heart", "ข้อมูลสุขภาวะ"],
   ["budget", "budget", "งบประมาณ"],
   ["reports", "chart", "รายงานและสถิติ"],
+  ["activity-documents", "print", "เอกสารรายชื่อกิจกรรม"],
   ["settings", "settings", "ตั้งค่าโครงการ"],
 ];
 const domains = {
@@ -150,6 +152,9 @@ const state = {
   to: "",
   reference: today(),
   area: "",
+  activityFilters: {scope:"current",area_id:"",course_id:"",session_id:"",date_basis:"activity",participants:"registered",from:today().slice(0,8)+"01",to:today()},
+  activityReport: null,
+  activityOptions: null,
   pageData: null,
   renderVersion: 0,
 };
@@ -264,6 +269,8 @@ function showDialog(title, content, handler = null, submit = "บันทึก
   if (!$("#dialog").open) $("#dialog").showModal();
 }
 function renderLogin(message = "") {
+  state.activityReport = null;
+  state.activityOptions = null;
   $("#root").innerHTML =
     `<div class="login-page"><section class="login-brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><span class="eyebrow">ONGKHARAK MODEL</span><h1>เรียนรู้ เติมความสุข<br>ให้ทุกช่วงวัย</h1><p>ระบบบริหารหลักสูตรการพัฒนาสุขภาวะผู้สูงอายุ<br>โครงการขับเคลื่อนการพัฒนาสุขภาวะองค์รวม<br>ตามแนว มศว โมเดล (องครักษ์)</p><div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span></div></section><main class="login-form-wrap" id="main"><form class="login-form" id="login-form"><div class="lock-label">${icon("lock")} สำหรับทีมเจ้าหน้าที่มหาวิทยาลัย</div><h2>ยินดีต้อนรับ</h2><p class="muted small">เข้าสู่ระบบเพื่อดูแลการเรียนรู้ของผู้สูงอายุ</p><div class="error ${message ? "" : "hidden"}" id="login-error" role="alert">${esc(message)}</div>${field("username", "ชื่อบัญชีผู้ใช้งาน", "", "text", 'required autocomplete="username"')}${field("password", "รหัสผ่าน", "", "password", 'required autocomplete="current-password"')}<button type="submit" class="btn primary">เข้าสู่ระบบ ${icon("arrow")}</button><p class="footnote">ผู้สูงอายุและวิทยากรไม่ต้องมีบัญชี<br>หากเข้าใช้ไม่ได้ กรุณาติดต่อผู้ดูแลโครงการ</p></form></main></div>`;
 }
@@ -279,6 +286,7 @@ async function loadMeta() {
     state.cohort = cohorts[0]?.id || null;
 }
 function shell() {
+  document.body.classList.toggle("activity-documents-page",state.page === "activity-documents");
   const meta = state.meta,
     cohorts = meta.cohorts.filter((c) => c.project_id === state.project);
   $("#root").innerHTML =
@@ -316,7 +324,7 @@ async function render() {
   try {
     if (
       !state.cohort &&
-      !["settings", "budget", "reports"].includes(state.page)
+      !["settings", "budget", "reports", "activity-documents"].includes(state.page)
     ) {
       $("#main").innerHTML =
         pageHead(
@@ -334,12 +342,14 @@ async function render() {
       health: healthPage,
       budget: budgetPage,
       reports: reportsPage,
+      "activity-documents": activityDocumentsPage,
       settings: settingsPage,
     }[state.page]();
     if (request !== state.renderVersion) return;
     $("#main").innerHTML =
       view +
       '<div class="footer-note">โครงการขับเคลื่อนการพัฒนาสุขภาวะองค์รวม ตามแนว มศว โมเดล (องครักษ์) · เวลา Asia/Bangkok</div>';
+    if (state.page === 'activity-documents' && $('#activity-filter')) updateActivityChoices(true);
   } catch (e) {
     if (request === state.renderVersion && state.meta)
       $("#main").innerHTML =
@@ -597,6 +607,80 @@ async function budgetPage() {
     `<div class="stats">${stat("วงเงินโครงการ", data.project.budget_satang == null ? "—" : baht(data.project.budget_satang), "บาท", data.project.budget_satang == null ? "ยังไม่กำหนดวงเงิน" : "วงเงินที่ผู้จัดการกำหนด", "budget")}${stat("จัดสรรแล้ว", baht(data.allocated_satang), "บาท", "รวมรายวิชาและส่วนกลาง ไม่บวกงบย่อยซ้ำ", "book")}${stat("ใช้จ่ายจริง", baht(data.spent_satang), "บาท", "นับเฉพาะรายการยืนยันแล้ว", "check")}${stat("คงเหลือ", data.remaining_satang == null ? "—" : baht(data.remaining_satang), "บาท", "วงเงินโครงการ − ใช้จ่ายจริง", "chart")}</div><div class="notice">ตัวกรองรุ่นไม่มีผลต่อหน้านี้: แสดงงบทั้งโครงการปี ${data.project.fiscal_year} · งบกิจกรรมย่อยเป็นส่วนหนึ่งของงบวิชา · ยืนยันในระบบไม่ได้หมายถึงผ่านการเบิกจ่ายทางการ</div><section class="card below"><div class="card-head"><h2>รายการค่าใช้จ่าย</h2><span class="small muted">${data.expenses.length} รายการ</span></div><div class="table-wrap"><table><thead><tr><th>วันที่</th><th>รายการ / ตำแหน่ง</th><th>จำนวนเงิน (บาท)</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead><tbody>${data.expenses.map((e) => `<tr><td>${fmtDate(e.spent_on)}</td><td><div class="person-name">${esc(e.description)}</div><span class="small muted">${esc(e.activity_title || e.course_title || "ส่วนกลาง")} · ${esc(e.category)}</span></td><td class="budget-amount">${baht(e.amount_satang)}</td><td>${pill(e.status)}</td><td><div class="actions">${e.status === "draft" ? btn("ยืนยัน", "post-expense", "check", "sm", `data-id="${e.id}"`) : ""}${e.status !== "void" ? btn("ยกเลิก", "void-expense", "", "sm danger", `data-id="${e.id}"`) : esc(e.void_reason)}</div></td></tr>`).join("") || '<tr><td colspan="5">ยังไม่มีรายการค่าใช้จ่าย</td></tr>'}</tbody></table></div></section><section class="card below"><div class="card-head"><h2>วงเงินจัดสรรภายใน</h2><span class="small muted">ยังไม่จัดสรร ${baht(data.unallocated_satang)} ${data.unallocated_satang == null ? "" : "บาท"}</span></div><div class="table-wrap"><table><thead><tr><th>ตำแหน่ง</th><th>ระดับงบ</th><th>วงเงิน (บาท)</th></tr></thead><tbody>${data.allocations.map((a) => `<tr><td>${esc(a.activity_title || a.course_title || "ส่วนกลาง")}</td><td>${{ central: "ส่วนกลาง", course: "รายวิชา", subactivity: "กิจกรรมย่อย (รวมอยู่ในวิชาแล้ว)" }[a.scope]}</td><td class="budget-amount">${baht(a.amount_satang)}</td></tr>`).join("") || '<tr><td colspan="3">ยังไม่จัดสรรงบ</td></tr>'}</tbody></table></div></section>`
   );
 }
+async function activityDocumentsPage() {
+  if (!allowed('report.export')) return pageHead('เอกสารรายชื่อกิจกรรม','ส่งออกรายชื่อสำหรับลงนามและแนบหลักฐาน') + empty('บัญชีนี้ไม่มีสิทธิ์ส่งออก','ติดต่อแอดมินเพื่อกำหนดสิทธิ์ส่งออกรายงานทั่วไป');
+  if (!state.project) return pageHead('เอกสารรายชื่อกิจกรรม','เลือกปีโครงการก่อนส่งออกรายชื่อ') + empty('ยังไม่มีโครงการ','สร้างโครงการ รุ่น และครั้งจัดกิจกรรมก่อน');
+  state.activityOptions = await api('/reports/activity-options?'+new URLSearchParams({project_id:state.project}));
+  const f = state.activityFilters;
+  return pageHead('เอกสารรายชื่อกิจกรรม','เลือกรายวิชา ครั้งจัดกิจกรรม และช่วงวัน เพื่อส่งออกรายชื่อหรือพิมพ์เอกสารลงลายมือชื่อ') +
+    `<section class="card activity-controls no-print"><div class="card-head"><h2>กำหนดรายชื่อและช่วงวัน</h2></div><div class="card-body"><form id="activity-filter"><div class="form-grid">
+    ${select('scope','ขอบเขตรุ่น',[["current","รุ่นที่เลือกด้านบน"],["all","ทุกรุ่นในโครงการ"]],f.scope)}
+    ${select('area_id','พื้นที่',[["","ทุกพื้นที่"],...state.meta.areas.map(a=>[a.id,a.name])],f.area_id)}
+    ${select('date_basis','ช่วงวันที่อิงจาก',[["activity","วันจัดกิจกรรม"],["enrollment","วันที่บันทึกสมัครเข้ารุ่น"]],f.date_basis)}
+    ${select('participants','ประเภทรายชื่อ',[["registered","ผู้ลงทะเบียนที่มีสิทธิ์ / ใบลงลายมือชื่อ"],["present","เฉพาะผู้ที่เช็กชื่อมาเรียนแล้ว"]],f.participants)}
+    ${field('from','ตั้งแต่วันที่',f.from,'date','required')}${field('to','ถึงวันที่ (รวมวันสิ้นสุด)',f.to,'date','required')}
+    ${select('course_id','รายวิชา / กิจกรรม',[["","ทุกรายวิชา"]],f.course_id)}
+    ${select('session_id','ครั้งจัดกิจกรรม',[["","ทุกครั้งตามช่วงวัน"]],f.session_id)}
+    </div><p class="hint below">ช่วงวันรวมวันแรกและวันสุดท้ายตามเวลาไทย · วันที่ลงทะเบียนหมายถึงวันที่บันทึกสมัครเข้ารุ่น · ระบบแยกเอกสารให้แต่ละครั้งจัดกิจกรรม</p>
+    <div class="error hidden below" id="activity-error" role="alert"></div><div class="actions below">
+    <button class="btn" type="submit" value="preview">${icon('users')}แสดงรายชื่อ</button>
+    <button class="btn" type="submit" value="csv">${icon('download')}ส่งออก CSV (Excel)</button>
+    <button class="btn primary" type="submit" value="print">${icon('print')}พิมพ์ / บันทึก PDF</button></div>
+    <p class="hint below">เมื่อหน้าพิมพ์เปิด เลือก “บันทึกเป็น PDF” และปิดหัวกระดาษ/ท้ายกระดาษของเบราว์เซอร์ เอกสารมีเลขอ้างอิงและช่องลงนามอยู่แล้ว</p></form></div></section>
+    <section id="activity-preview" class="below" aria-live="polite">${state.activityReport ? activityDocumentMarkup(state.activityReport) : '<div class="notice no-print">เลือกตัวกรองแล้วกดแสดงรายชื่อ ระบบจะไม่ถือว่าผู้ลงทะเบียนทุกคนมาเข้าร่วมแล้ว</div>'}</section>`;
+}
+function clearActivityPreview() {
+  state.activityReport = null;
+  if ($('#activity-preview')) $('#activity-preview').innerHTML = '<div class="notice no-print">ตัวกรองมีการเปลี่ยนแปลง กดแสดงรายชื่อหรือส่งออกเพื่อใช้ตัวกรองล่าสุด</div>';
+}
+function updateActivityChoices(initial = false) {
+  const form = $('#activity-filter');
+  if (!form || !state.activityOptions) return;
+  const f = initial ? state.activityFilters : Object.fromEntries(new FormData(form));
+  if (!state.cohort) form.elements.scope.value = f.scope = 'all';
+  const cohortIds = state.meta.cohorts.filter(c=>c.project_id===state.project && (f.scope==='all'||c.id===state.cohort) && (!f.area_id||c.area_id===Number(f.area_id))).map(c=>c.id);
+  const courses = state.activityOptions.courses.filter(c=>cohortIds.includes(c.cohort_id));
+  const refill = (el, choices, current) => {el.innerHTML = choices.map(([id,label])=>`<option value="${esc(id)}">${esc(label)}</option>`).join(''); el.value = choices.some(([id])=>String(id)===String(current)) ? current : '';};
+  refill(form.elements.course_id, [['','ทุกรายวิชา'],...courses.map(c=>[c.id,`${c.sequence_no}. ${c.title} · ${state.meta.cohorts.find(co=>co.id===c.cohort_id)?.name || ''}`])], f.course_id);
+  const courseId = form.elements.course_id.value;
+  const sessions = state.activityOptions.sessions.filter(s=>courses.some(c=>c.id===s.course_id) && (!courseId||s.course_id===Number(courseId)));
+  refill(form.elements.session_id,[['','ทุกครั้งตามช่วงวัน'],...sessions.map(s=>[s.id,`${fmtDate(s.scheduled_start)} ${fmtTime(s.scheduled_start)} · ${courses.find(c=>c.id===s.course_id)?.title} · ${statusNames[s.status]}`])], f.session_id);
+}
+async function submitActivityDocument(form, values, action) {
+  if (form.dataset.busy) return;
+  const error = $('#activity-error'), buttons = [...form.querySelectorAll('button[type="submit"]')];
+  error.classList.add('hidden');
+  form.dataset.busy = 'true'; buttons.forEach(b=>b.disabled=true);
+  const projectId = state.project;
+  const requestValues = JSON.stringify(values);
+  const isCurrent = () => form.isConnected && state.page==='activity-documents' && state.project===projectId && JSON.stringify(Object.fromEntries(new FormData(form)))===requestValues;
+  const filters = {project_id:projectId,cohort_id:values.scope==='current'?state.cohort:null,
+    area_id:values.area_id,course_id:values.course_id,session_id:values.session_id,
+    date_basis:values.date_basis,participants:values.participants,from:values.from,to:values.to};
+  state.activityFilters = values;
+  clearActivityPreview();
+  $('#activity-preview').innerHTML = '<div class="notice no-print">กำลังจัดทำเอกสารตามตัวกรอง…</div>';
+  try {
+    const csv = action === 'csv';
+    const result = await api('/activity-exports',{method:'POST',body:{filters,format:csv?'csv':'document'},raw:csv});
+    if (csv) {
+      await download(result,`activity-roster-${values.date_basis}-${values.from}-${values.to}.csv`);
+      toast('ส่งออกรายชื่อตามช่วงวันและกิจกรรมแล้ว');
+      if (isCurrent()) $('#activity-preview').innerHTML = '<div class="notice no-print">ดาวน์โหลด CSV แล้ว กดแสดงรายชื่อเพื่อดูตัวอย่างเอกสาร</div>';
+    } else if (isCurrent()) {
+      state.activityReport = result;
+      $('#activity-preview').innerHTML = activityDocumentMarkup(result);
+      if (action==='print' && result.total_rows) {
+        await document.fonts.ready;
+        await Promise.all([...$('#activity-preview').querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
+        if (isCurrent()) window.print();
+      } else $('#activity-preview').scrollIntoView({block:'start',behavior:'smooth'});
+    }
+  } catch (err) {
+    if (form.isConnected) {clearActivityPreview();error.textContent=err.message;error.classList.remove('hidden');}
+  } finally {delete form.dataset.busy;buttons.forEach(b=>b.disabled=false);}
+}
+
 async function reportsPage() {
   const all = state.filter === "all-cohorts",
     data = await api("/reports/attendance-matrix?" + reportQuery(all));
@@ -607,6 +691,7 @@ async function reportsPage() {
     pageHead(
       "รายงานและสถิติ",
       "ข้อมูลจากตัวกรองเดียวกัน ทั้งหน้าจอ ไฟล์ CSV และหน้าพิมพ์",
+      (allowed("report.export") ? btn("เอกสารรายชื่อกิจกรรม", "activity-documents", "users") : "") +
       btn("พิมพ์รายงาน", "print", "print") +
         (allowed("report.export")
           ? btn("ส่งออก CSV", "export", "download", "primary")
@@ -1349,6 +1434,10 @@ document.addEventListener("submit", async (e) => {
   const form = e.target;
   e.preventDefault();
   const d = Object.fromEntries(new FormData(form));
+  if (form.id === "activity-filter") {
+    await submitActivityDocument(form, d, e.submitter?.value || "preview");
+    return;
+  }
   if (form.id === "login-form") {
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
@@ -1405,6 +1494,7 @@ document.addEventListener("submit", async (e) => {
   }
 });
 document.addEventListener("input", (e) => {
+  if (e.target.closest("#activity-filter")) clearActivityPreview();
   if (e.target.id === "search") {
     state.query = e.target.value;
     clearTimeout(searchTimer);
@@ -1418,7 +1508,14 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", async (e) => {
   try {
+    if (e.target.closest("#activity-filter")) {
+      clearActivityPreview();
+      updateActivityChoices();
+      state.activityFilters = Object.fromEntries(new FormData($("#activity-filter")));
+    }
     if (e.target.id === "project-context") {
+      state.activityReport = null;
+      state.activityFilters.course_id = state.activityFilters.session_id = state.activityFilters.area_id = "";
       state.project = Number(e.target.value);
       state.cohort = null;
       state.session = null;
@@ -1427,6 +1524,8 @@ document.addEventListener("change", async (e) => {
       await render();
     }
     if (e.target.id === "cohort-context") {
+      state.activityReport = null;
+      state.activityFilters.course_id = state.activityFilters.session_id = "";
       state.cohort = Number(e.target.value);
       state.session = null;
       state.query = "";
@@ -1633,6 +1732,7 @@ document.addEventListener("click", async (e) => {
           );
         },
       );
+    if (action === "activity-documents") { state.page = "activity-documents"; await render(); }
     if (action === "print") window.print();
     if (action === "export") {
       const res = await api("/exports", {

@@ -11,6 +11,7 @@ const publicFiles = new Set([
   "/",
   "/index.html",
   "/app.js",
+  "/activity-documents.js",
   "/config.js",
   "/style.css",
   "/assets/logo.png",
@@ -233,6 +234,15 @@ export function createApp(db, config = {}) {
       }
       const service = new Service(db, user, config),
         query = Object.fromEntries(url.searchParams);
+      if (route === '/activity-exports' && method === 'POST') {
+        const result = service.exportActivity(b.filters || {}, b.format || 'document');
+        res.setHeader('Cache-Control', 'no-store');
+        if (result.csv !== undefined) {
+          res.writeHead(200, {'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="activity-roster.csv"'});
+          res.end(result.csv);
+        } else json(res, 200, result);
+        return;
+      }
       if (route === "/exports" && method === "POST") {
         service.require("report.export");
         const report = service.report(b.filters || {});

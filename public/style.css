@@ -1660,3 +1660,45 @@ dialog::backdrop {
     display: none !important;
   }
 }
+
+/* Activity-specific evidence sheets: real attendance and blank signatures. */
+.sidebar nav { min-height: 0; overflow-y: auto; flex-shrink: 1; }
+.activity-paper-scroll { overflow-x: auto; padding: 20px 0; }
+.activity-print-page { width: 186mm; margin: 0 auto 24px; padding: 10mm; background: white; color: #182c35; border: 1px solid var(--line); font: 11pt/1.4 var(--font-body); }
+.activity-paper-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.activity-paper-header img { width: 28mm; height: 17mm; object-fit: contain; }
+.activity-paper-header h2 { font-size: 14pt; line-height: 1.5; }
+.activity-paper-header p { font-size: 9pt; }
+.activity-paper-meta { font-size: 10pt; line-height: 1.5; overflow-wrap: anywhere; }
+.activity-paper-meta p { margin: 1px 0; }
+.activity-paper-count { margin: 8px 0; font-size: 10pt; font-weight: 700; }
+.activity-demo { border: 1px solid #bb851c; padding: 4px; margin-bottom: 6px; color: #7b550d; }
+.activity-signature-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
+.activity-signature-table col:nth-child(1) { width: 6%; }
+.activity-signature-table col:nth-child(2) { width: 12%; }
+.activity-signature-table col:nth-child(3) { width: 27%; }
+.activity-signature-table col:nth-child(4) { width: 13%; }
+.activity-signature-table col:nth-child(5) { width: 17%; }
+.activity-signature-table col:nth-child(6) { width: 25%; }
+.activity-signature-table th, .activity-signature-table td { border: 1px solid #99aab3; padding: 4px; white-space: normal; overflow-wrap: anywhere; color: #182c35; font-size: 10pt; line-height: 1.35; }
+.activity-signature-table th { background: #edf5f8; text-align: center; font-weight: 700; }
+.activity-signature-table td { height: 9mm; }
+.activity-signature-table td:first-child { text-align: center; }
+.activity-signature-table td span { font-size: 9pt; }
+.activity-paper-note { font-size: 9pt; margin: 8px 0; }
+.activity-signatories { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: center; font-size: 10pt; line-height: 1.65; margin: 14px 0 10px; break-inside: avoid; }
+.activity-paper-footer { border-top: 1px solid #c7d4da; padding-top: 5px; font-size: 8pt; color: #52636b; }
+@media print {
+  @page activity-evidence { size: A4 portrait; margin: 12mm; }
+  body.activity-documents-page .page-head,
+  body.activity-documents-page .context-summary { display: none !important; }
+  body.activity-documents-page #activity-preview { margin: 0; }
+  .activity-paper-scroll { overflow: visible; padding: 0; }
+  .activity-print-page { page: activity-evidence; width: auto; margin: 0; padding: 0; border: 0; break-after: page; }
+  .activity-print-page:last-child { break-after: auto; }
+  .activity-paper-header, .activity-paper-meta, .activity-paper-footer { break-inside: avoid; }
+  .activity-signature-table thead { display: table-header-group; }
+  .activity-signature-table tr { break-inside: avoid; }
+  .activity-signature-table th, .activity-signature-table td { font-size: 10pt; padding: 4px !important; }
+  .activity-paper-header h2 { font-size: 14pt; }
+}

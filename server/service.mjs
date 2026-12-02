@@ -1,5 +1,6 @@
 import { insert, update, audit, now } from "./db.mjs";
 import { digest, hashPassword, encrypt, decrypt } from "./security.mjs";
+import { activityOptions, activityRoster, activityCsv } from "./activity-report.mjs";
 import {
   fail,
   text,
@@ -1328,6 +1329,15 @@ export class Service {
     this.log("create", "health", hid);
     return { id: hid, recorded_on: on };
   }
+  exportActivity(filters, format) {
+    choice(format, ['document', 'csv'], 'รูปแบบเอกสาร');
+    const report = activityRoster(this, filters);
+    this.log('export', 'activity_roster', null, null, {
+      ...report.filters, document_id:report.document_id, format,
+      sessions:report.activities.length, rows:report.total_rows,
+    });
+    return format === 'csv' ? {csv:activityCsv(report)} : {data:report};
+  }
   report(filters) {
     const p = filters.project_id ? Number(filters.project_id) : null,
       c = filters.cohort_id ? Number(filters.cohort_id) : null,
@@ -1663,6 +1673,7 @@ export class Service {
         () => this.report(query),
       ],
       ["GET", /^\/users$/, () => this.users()],
+      ["GET", /^\/reports\/activity-options$/, () => activityOptions(this, query)],
       ["POST", /^\/users$/, () => this.createUser(b)],
       ["POST", /^\/users\/(\d+)\/disable$/, (id) => this.disableUser(id, b)],
       [

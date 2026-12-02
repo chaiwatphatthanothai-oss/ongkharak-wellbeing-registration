@@ -93,3 +93,23 @@ test('Sheets transport commits atomically, retains data on write failure and fai
  lockAvailable=false;assert.equal(post(login).error.code,'BUSY');lockAvailable=true;
  sheets.get('_database').values[0][0]='corrupt';assert.equal(post(login).status,503);assert.equal(locks,0);f.db.close();
 });
+
+test('Cloud activity evidence exports use the same scopes, CSV transport and permission checks',()=>{
+ const f=fixture(),token=f.login();
+ const post=(p,b)=>f.call(p,'POST',b,token);
+ const project=post('/projects',{fiscal_year:2570,name:'โครงการหลักฐาน'}).data;
+ const area=post('/areas',{name:'ตำบลทดสอบ'}).data;
+ const cohort=post('/cohorts',{project_id:project.id,area_id:area.id,name:'รุ่นหลักฐาน'}).data;
+ post('/members',{project_id:project.id,cohort_id:cohort.id,first_name:'ผู้ลงทะเบียน',last_name:'ทดสอบ'});
+ const course=post('/cohorts/'+cohort.id+'/courses',{sequence_no:1,title:'กิจกรรมทดสอบ',domain:'physical'}).data;
+ const session=post('/courses/'+course.id+'/sessions',{scheduled_start:'2099-01-01T03:00:00Z',scheduled_end:'2099-01-01T06:00:00Z',location:'สถานที่ทดสอบ'}).data;
+ const filters={project_id:project.id,from:'2099-01-01',to:'2099-01-01',date_basis:'activity',participants:'registered',session_id:session.id};
+ const doc=post('/activity-exports',{filters,format:'document'});
+ assert.equal(doc.ok,true);assert.equal(doc.data.total_rows,1);assert.equal(doc.data.activities[0].rows[0].status,'unrecorded');
+ const csv=post('/activity-exports',{filters,format:'csv'});assert.equal(csv.ok,true);assert.match(csv.csv,/ผู้ลงทะเบียน/);
+ assert.equal(post('/activity-exports',{filters:{...filters,participants:'present'},format:'document'}).data.total_rows,0);
+ assert.equal(post('/activity-exports',{filters:{...filters,date_basis:'enrollment',from:'2020-01-01',to:'2099-01-01'},format:'document'}).data.total_rows,1);
+ f.db.prepare('UPDATE users SET permissions=?').run('[]');
+ assert.equal(post('/activity-exports',{filters,format:'csv'}).status,403);
+ f.db.close();
+});

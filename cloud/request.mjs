@@ -43,6 +43,7 @@ export function request(db, envelope, config) {
       return {ok:true,data:{signed_out:true}};
     }
     const service = new Service(db,user,config);
+    if (route === '/activity-exports' && method === 'POST') return {ok:true,...service.exportActivity(b.filters || {}, b.format || 'document')};
     if (route === '/exports' && method === 'POST') { service.require('report.export'); const report = service.report(b.filters || {}); service.log('export','attendance',null,null,report.filters); return {ok:true,csv:csvReport(report)}; }
     let data;
     if (mutating) {
