@@ -75,3 +75,8 @@ Reports รับ `project_id`, `cohort_id`, `area_id`, `from`, `to`, `reference
 ## Migrations
 
 ทำ forward migrations อัตโนมัติตาม `schema_migrations` หลังสำรองก่อนอัปเกรด ไม่ทำ destructive down migration ในฐานข้อมูลบุคคล การ rollback ใช้ restore backup คู่กับ source version เดิมในเครื่องทดสอบก่อนนำกลับ ให้ดูคู่มือ backup/restore
+
+
+## โหมดฟรีบน Google
+
+Frontend เดิมเผยแพร่บน GitHub Pages และส่ง JSON ผ่าน POST text/plain ไป Apps Script /exec โดยใช้ session token แทน cookie ข้ามไซต์ Apps Script เรียก Service เดียวกันด้วย sql.js asm.js และ crypto implementation ที่เข้ากันกับ Node ใช้ ScriptLock, SQLite transactions, snapshot checksum และ atomic Sheets batchUpdate เก็บสถานะและตารางอ่านได้ในชีตส่วนตัว รหัสผ่านยังอยู่ฝั่งเซิร์ฟเวอร์ แยกการอัปเดต frontend ผ่าน GitHub Actions จาก backend ผ่าน clasp ดู cloud/ และ FREE_HOSTING.md
