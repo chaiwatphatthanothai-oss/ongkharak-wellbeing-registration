@@ -144,6 +144,10 @@ function toSatang(v) {
   return Number(a) * 100 + Number(b.padEnd(2, "0"));
 }
 const state = {
+  mode: "public",
+  publicProject: null,
+  publicCohort: null,
+  publicData: null,
   page: "overview",
   meta: null,
   project: null,
@@ -277,6 +281,9 @@ function showDialog(title, content, handler = null, submit = "บันทึก
   if (!$("#dialog").open) $("#dialog").showModal();
 }
 function renderLogin(message = "") {
+  state.mode = "login";
+  ++state.renderVersion;
+  document.body.classList.remove("activity-documents-page");
   state.project = null;
   state.cohort = null;
   state.session = null;
@@ -284,7 +291,7 @@ function renderLogin(message = "") {
   state.activityReport = null;
   state.activityOptions = null;
   $("#root").innerHTML =
-    `<div class="login-page"><section class="login-brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><span class="eyebrow">ONGKHARAK MODEL</span><h1>เรียนรู้ เติมความสุข<br>ให้ทุกช่วงวัย</h1><p>ระบบบริหารหลักสูตรการพัฒนาสุขภาวะผู้สูงอายุ<br>โครงการขับเคลื่อนการพัฒนาสุขภาวะองค์รวม<br>ตามแนว มศว โมเดล (องครักษ์)</p><div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span></div></section><main class="login-form-wrap" id="main"><form class="login-form" id="login-form"><div class="lock-label">${icon("lock")} สำหรับทีมเจ้าหน้าที่มหาวิทยาลัย</div><h2>ยินดีต้อนรับ</h2><p class="muted small">เข้าสู่ระบบเพื่อดูแลการเรียนรู้ของผู้สูงอายุ</p><div class="error ${message ? "" : "hidden"}" id="login-error" role="alert">${esc(message)}</div>${field("username", "ชื่อบัญชีผู้ใช้งาน", "", "text", 'required autocomplete="username"')}${field("password", "รหัสผ่าน", "", "password", 'required autocomplete="current-password"')}<button type="submit" class="btn primary">เข้าสู่ระบบ ${icon("arrow")}</button><p class="footnote">ผู้สูงอายุและวิทยากรไม่ต้องมีบัญชี<br>หากเข้าใช้ไม่ได้ กรุณาติดต่อผู้ดูแลโครงการ</p></form></main></div>`;
+    `<div class="login-page"><section class="login-brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><span class="eyebrow">ONGKHARAK MODEL</span><h1>เรียนรู้ เติมความสุข<br>ให้ทุกช่วงวัย</h1><p>ระบบบริหารหลักสูตรการพัฒนาสุขภาวะผู้สูงอายุ<br>โครงการขับเคลื่อนการพัฒนาสุขภาวะองค์รวม<br>ตามแนว มศว โมเดล (องครักษ์)</p><div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span></div></section><main class="login-form-wrap" id="main"><form class="login-form" id="login-form"><div class="lock-label">${icon("lock")} สำหรับทีมเจ้าหน้าที่มหาวิทยาลัย</div><h2>ยินดีต้อนรับ</h2><p class="muted small">เข้าสู่ระบบเพื่อดูแลการเรียนรู้ของผู้สูงอายุ</p><div class="error ${message ? "" : "hidden"}" id="login-error" role="alert">${esc(message)}</div>${field("username", "ชื่อบัญชีผู้ใช้งาน", "", "text", 'required autocomplete="username"')}${field("password", "รหัสผ่าน", "", "password", 'required autocomplete="current-password"')}<button type="submit" class="btn primary">เข้าสู่ระบบ ${icon("arrow")}</button>${btn("กลับไปแดชบอร์ดสาธารณะ", "public-dashboard", "grid", "ghost below")}<p class="footnote">ผู้สูงอายุและวิทยากรไม่ต้องมีบัญชี<br>หากเข้าใช้ไม่ได้ กรุณาติดต่อผู้ดูแลโครงการ</p></form></main></div>`;
 }
 async function loadMeta(metadata) {
   state.meta = metadata || await api("/me");
@@ -302,7 +309,7 @@ function shell() {
   const meta = state.meta,
     cohorts = meta.cohorts.filter((c) => c.project_id === state.project);
   $("#root").innerHTML =
-    `<div class="shell"><aside class="sidebar"><div class="brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><h2>องครักษ์โมเดล</h2><p>ระบบบริหารหลักสูตรสุขภาวะผู้สูงอายุ</p></div><div class="nav-label">พื้นที่การทำงาน</div><nav aria-label="เมนูหลัก">${nav.map(([id, ic, label]) => `<button class="nav-item ${state.page === id ? "active" : ""}" data-nav="${id}" ${state.page === id ? 'aria-current="page"' : ""}>${icon(ic)}${label}</button>`).join("")}</nav><div class="sidebar-bottom"><strong>มหาวิทยาลัยศรีนครินทรวิโรฒ</strong>เรียนรู้ร่วมกัน เพื่อสุขภาวะที่ดี<div class="brand-line" aria-hidden="true"><i></i><i></i><i></i></div></div></aside><div class="workspace"><header class="topbar"><button class="icon-btn menu-toggle" data-action="menu" aria-label="เปิดเมนู">${icon("menu")}</button><div class="context"><span class="context-label">โครงการ</span><select id="project-context" aria-label="ปีโครงการ">${meta.projects.length ? meta.projects.map((p) => `<option value="${p.id}" ${p.id === state.project ? "selected" : ""}>ปีงบประมาณ ${p.fiscal_year}</option>`).join("") : "<option>ยังไม่มีโครงการ</option>"}</select><select id="cohort-context" aria-label="รุ่นและตำบล">${cohorts.length ? cohorts.map((c) => `<option value="${c.id}" ${c.id === state.cohort ? "selected" : ""}>${esc(c.name)} · ${esc(c.area_name)}</option>`).join("") : "<option>ยังไม่มีรุ่น</option>"}</select></div><div class="user-info"><div class="avatar">${esc(meta.user.display_name.slice(0, 1))}</div><div class="name">${esc(meta.user.display_name)}<div class="role">${{ admin: "ผู้ดูแลระบบ", manager: "ผู้จัดการโครงการ", staff: "เจ้าหน้าที่" }[meta.user.role]}</div></div><button class="icon-btn" data-action="logout" aria-label="ออกจากระบบ" title="ออกจากระบบ">${icon("logout")}</button></div></header>${meta.demo ? '<div class="demo-banner"><span class="dot"></span> พื้นที่สาธิต · ข้อมูลสมมติทั้งหมด · ห้ามบันทึกข้อมูลบุคคลจริง</div>' : ""}<main class="main" id="main" tabindex="-1"><div class="loading">กำลังโหลดข้อมูล…</div></main></div></div>`;
+    `<div class="shell"><aside class="sidebar"><div class="brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><h2>องครักษ์โมเดล</h2><p>ระบบบริหารหลักสูตรสุขภาวะผู้สูงอายุ</p></div><div class="nav-label">พื้นที่การทำงาน</div><nav aria-label="เมนูหลัก">${nav.map(([id, ic, label]) => `<button class="nav-item ${state.page === id ? "active" : ""}" data-nav="${id}" ${state.page === id ? 'aria-current="page"' : ""}>${icon(ic)}${label}</button>`).join("")}<button class="nav-item public-staff-link" data-action="public-dashboard">${icon("grid")}แดชบอร์ดสาธารณะ</button></nav><div class="sidebar-bottom"><strong>มหาวิทยาลัยศรีนครินทรวิโรฒ</strong>เรียนรู้ร่วมกัน เพื่อสุขภาวะที่ดี<div class="brand-line" aria-hidden="true"><i></i><i></i><i></i></div></div></aside><div class="workspace"><header class="topbar"><button class="icon-btn menu-toggle" data-action="menu" aria-label="เปิดเมนู">${icon("menu")}</button><div class="context"><span class="context-label">โครงการ</span><select id="project-context" aria-label="ปีโครงการ">${meta.projects.length ? meta.projects.map((p) => `<option value="${p.id}" ${p.id === state.project ? "selected" : ""}>ปีงบประมาณ ${p.fiscal_year}</option>`).join("") : "<option>ยังไม่มีโครงการ</option>"}</select><select id="cohort-context" aria-label="รุ่นและตำบล">${cohorts.length ? cohorts.map((c) => `<option value="${c.id}" ${c.id === state.cohort ? "selected" : ""}>${esc(c.name)} · ${esc(c.area_name)}</option>`).join("") : "<option>ยังไม่มีรุ่น</option>"}</select></div><div class="user-info"><div class="avatar">${esc(meta.user.display_name.slice(0, 1))}</div><div class="name">${esc(meta.user.display_name)}<div class="role">${{ admin: "ผู้ดูแลระบบ", manager: "ผู้จัดการโครงการ", staff: "เจ้าหน้าที่" }[meta.user.role]}</div></div><button class="icon-btn" data-action="logout" aria-label="ออกจากระบบ" title="ออกจากระบบ">${icon("logout")}</button></div></header>${meta.demo ? '<div class="demo-banner"><span class="dot"></span> พื้นที่สาธิต · ข้อมูลสมมติทั้งหมด · ห้ามบันทึกข้อมูลบุคคลจริง</div>' : ""}<main class="main" id="main" tabindex="-1"><div class="loading">กำลังโหลดข้อมูล…</div></main></div></div>`;
 }
 function showMobileContext() {
   const project = state.meta.projects.find((p) => p.id === state.project);
@@ -329,6 +336,7 @@ function reportQuery(allCohorts = false) {
   return q.toString();
 }
 async function render() {
+  state.mode = "staff";
   const request = ++state.renderVersion;
   document.title = `${nav.find((x) => x[0] === state.page)?.[2]} · องครักษ์โมเดล`;
   shell();
@@ -368,6 +376,48 @@ async function render() {
         `<div class="error" role="alert">${esc(e.message)}</div><div class="below">${btn("ลองโหลดอีกครั้ง", "refresh", "arrow")}</div>`;
   }
 }
+function publicShell(data, content) {
+  const projects=data?.projects || [], cohorts=data?.cohorts || [];
+  return `<div class="shell public-shell"><aside class="sidebar"><div class="brand"><img src="./assets/logo.png" alt="องครักษ์โมเดล มหาวิทยาลัยศรีนครินทรวิโรฒ"><h2>องครักษ์โมเดล</h2><p>หลักสูตรการพัฒนาสุขภาวะผู้สูงอายุ</p></div><div class="nav-label">พื้นที่การทำงาน</div><nav aria-label="เมนูหลัก"><button class="nav-item active" data-action="public-dashboard" aria-current="page">${icon('grid')}ภาพรวมโครงการ</button><a class="nav-item" href="#public-results">${icon('chart')}ผลการดำเนินงาน</a><a class="nav-item" href="#public-activities">${icon('calendar')}กิจกรรมและการเรียนรู้</a><button class="nav-item public-staff-link" data-action="staff-portal">${icon('lock')}สำหรับเจ้าหน้าที่ / แอดมิน</button></nav><div class="sidebar-bottom"><strong>มหาวิทยาลัยศรีนครินทรวิโรฒ</strong>เรียนรู้ร่วมกัน เพื่อสุขภาวะที่ดี<div class="brand-line" aria-hidden="true"><i></i><i></i><i></i></div></div></aside><div class="workspace"><header class="topbar"><button class="icon-btn menu-toggle" data-action="menu" aria-label="เปิดเมนู">${icon('menu')}</button><div class="context"><span class="context-label">โครงการ</span><select id="public-project" aria-label="ปีโครงการ" ${projects.length?'':'disabled'}>${projects.map(p=>`<option value="${p.id}" ${data.project?.id===p.id?'selected':''}>ปีงบประมาณ ${p.fiscal_year}</option>`).join('') || `<option>${data?'ยังไม่มีโครงการ':'กำลังโหลดโครงการ'}</option>`}</select><select id="public-cohort" aria-label="รุ่นและพื้นที่" ${projects.length?'':'disabled'}><option value="">ทุกรุ่น / ทุกพื้นที่</option>${cohorts.map(c=>`<option value="${c.id}" ${data.cohort_id===c.id?'selected':''}>${esc(c.name)} · ${esc(c.area_name)}</option>`).join('')}</select></div><div class="public-access"><span class="pill blue">เปิดให้ทุกคนเข้าชม</span>${btn('เข้าสู่ระบบเจ้าหน้าที่','staff-portal','lock','sm')}</div></header><main class="main" id="main" tabindex="-1">${content}</main></div></div>`;
+}
+function publicContent(data) {
+  if (!data.project) return pageHead('ภาพรวมโครงการ','หลักสูตรการพัฒนาสุขภาวะผู้สูงอายุ')+empty('กำลังเตรียมข้อมูลโครงการ','เมื่อมีข้อมูลโครงการ ระบบจะแสดงผลในหน้านี้');
+  const s=data.summary,cohort=data.cohorts.find(c=>c.id===data.cohort_id);
+  const rate=s.eligible ? Math.round(s.present/s.eligible*100) : null;
+  const progress=s.sessions ? Math.round(s.closed/s.sessions*100) : 0;
+  const monthName=m=>new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',month:'short',year:'numeric'}).format(new Date(m+'-01T00:00:00+07:00'));
+  const max=Math.max(1,...data.monthly.map(m=>m.present));
+  return `${pageHead('ภาพรวมโครงการ','ข้อมูลและผลการดำเนินงาน เพื่อการเรียนรู้และสุขภาวะที่ดีของผู้สูงอายุ',btn('อัปเดตข้อมูล','public-dashboard','arrow'))}
+  ${data.demo?'<div class="notice amber">ข้อมูลสาธิตทั้งหมด ไม่ใช่ผลการดำเนินงานจริง</div>':''}
+  <section class="welcome"><div><span class="eyebrow">LEARNING & WELL-BEING</span><h2>ร่วมสร้างสุขภาวะที่ดี ในทุกมิติ</h2><p>${esc(data.project.name)}</p><p>${cohort ? esc(cohort.name)+' · '+esc(cohort.area_name) : 'ภาพรวมทุกรุ่นในโครงการ'} · ปีงบประมาณ ${data.project.fiscal_year}</p></div><div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span></div></section>
+  <section class="stats" id="public-results" aria-label="ผลการดำเนินงาน">${stat('สมาชิกในโครงการ',s.members,'คน','นับบุคคลไม่ซ้ำ ณ วันอ้างอิง','users')}${stat('เข้าร่วมจริงแล้ว',s.participants,'คน','ผู้มีบันทึกมาเรียน นับบุคคลไม่ซ้ำ','check')}${stat('ครั้งเรียนที่ปิดแล้ว',s.closed,`/ ${s.sessions}`,'ครั้งจัดกิจกรรมที่ไม่ถูกยกเลิก','book')}${stat('อัตราการเข้าร่วม',rate===null?'—':rate+'%','',`${s.present} มาเรียน / ${s.eligible} สิทธิ์ที่ถึงกำหนด`,'chart')}</section>
+  <div class="grid two"><section class="card"><div class="card-head"><h2>ความคืบหน้าการจัดกิจกรรม</h2><span class="pill blue">${progress}%</span></div><div class="card-body"><div class="public-progress-number">${s.closed}<span> / ${s.sessions} ครั้ง</span></div><progress value="${s.closed}" max="${s.sessions||1}" aria-label="จัดกิจกรรมและปิดครั้งเรียนแล้ว"></progress><p class="small muted below">${s.sessions ? `ปิดครั้งเรียนแล้ว ${s.closed} ครั้ง จากแผนกิจกรรม ${s.sessions} ครั้ง` : 'ยังไม่มีกำหนดจัดกิจกรรมในขอบเขตที่เลือก'}</p><div class="notice below">ความก้าวหน้าแสดงการจัดกิจกรรม ยังไม่ใช่ผลการจบหลักสูตรหรือผลประเมินสุขภาพ</div></div></section>
+  <section class="card"><div class="card-head"><h2>เรียนรู้ครบทั้ง 4 มิติ</h2><span class="small muted">${s.courses} วิชา</span></div><div class="card-body">${data.domains.map(d=>`<div class="public-domain"><span class="stat-icon">${icon(d.domain==='physical'?'heart':d.domain==='mental'?'heart':d.domain==='social'?'users':'book')}</span><div><strong>${domains[d.domain]}</strong><p class="small muted">${({physical:'เคลื่อนไหว โภชนาการ และการดูแลตัวเอง',mental:'ความสุข อารมณ์ และการเข้าใจตนเอง',social:'ความสัมพันธ์ และการอยู่ร่วมกัน',wisdom:'การเรียนรู้ และทักษะการใช้ชีวิต'})[d.domain]}</p></div><strong>${d.courses} วิชา</strong></div>`).join('')}</div></section></div>
+  <section class="card below"><div class="card-head"><h2>การเข้าร่วมกิจกรรมรายเดือน</h2><span class="small muted">จำนวนครั้งการเข้าร่วม (คนนับซ้ำ)</span></div><div class="card-body">${data.monthly.length ? `<div class="public-monthly">${data.monthly.map(m=>`<div class="public-month-row"><span>${monthName(m.month)}</span><progress value="${m.present}" max="${max}" aria-label="${monthName(m.month)} เข้าร่วม ${m.present} ครั้ง"></progress><strong>${m.present.toLocaleString('th-TH')}</strong><span class="small muted">${m.sessions} กิจกรรม</span></div>`).join('')}</div>` : '<p class="muted">ยังไม่มีข้อมูลการเข้าร่วมในช่วงดำเนินงานของปีนี้</p>'}</div></section>
+  <section class="card below" id="public-activities"><div class="card-head"><h2>กิจกรรมและการเรียนรู้</h2><span class="small muted">กำหนดการถัดไปและกิจกรรมล่าสุด</span></div>${data.sessions.length ? `<div class="table-wrap"><table><thead><tr><th>วันจัดกิจกรรม</th><th>รายวิชา / กิจกรรม</th><th>รุ่น / พื้นที่</th><th>สถานที่</th><th>สถานะ</th></tr></thead><tbody>${data.sessions.map(s=>`<tr><td>${fmtDate(s.scheduled_start)}<br><span class="small muted">${fmtTime(s.scheduled_start)} – ${fmtTime(s.scheduled_end)}</span></td><td><strong>${esc(s.title)}</strong><br><span class="small muted">${domains[s.domain]}</span></td><td>${esc(s.cohort_name)}<br><span class="small muted">${esc(s.area_name)}</span></td><td>${esc(s.location)}</td><td>${pill(s.status)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="card-body">${empty('ยังไม่มีกำหนดจัดกิจกรรม','ติดตามกำหนดการและผลการดำเนินงานได้จากหน้านี้')}</div>`}</section>
+  <div class="notice below">ข้อมูลภาพรวม ณ ${fmtDate(data.generated_at)} ${fmtTime(data.generated_at)} · แสดงรายวิชาที่พร้อมใช้งานและกิจกรรมที่ไม่ถูกยกเลิก<br>ยอดมาเรียนไม่นับกิจกรรมในอนาคต · บันทึกการเข้าเรียนแล้ว ${s.recorded} จาก ${s.eligible} สิทธิ์ที่ถึงกำหนด</div><div class="footer-note">โครงการขับเคลื่อนการพัฒนาสุขภาวะองค์รวม ตามแนว มศว โมเดล (องครักษ์) · มหาวิทยาลัยศรีนครินทรวิโรฒ</div>`;
+}
+async function renderPublic() {
+  state.mode='public';
+  if ($('#dialog').open) $('#dialog').close();
+  dialogHandler=null;
+  const version=++state.renderVersion;
+  document.body.classList.remove('activity-documents-page');
+  document.title='ภาพรวมโครงการ · องครักษ์โมเดล';
+  $('#root').innerHTML=publicShell(state.publicData,pageHead('ภาพรวมโครงการ','ข้อมูลและผลการดำเนินงานสำหรับทุกคน')+'<div class="loading" role="status">กำลังโหลดภาพรวมโครงการ…</div>');
+  const query=new URLSearchParams();
+  if(state.publicProject)query.set('project_id',state.publicProject);
+  if(state.publicCohort)query.set('cohort_id',state.publicCohort);
+  try {
+    const data=await api('/public/dashboard?'+query);
+    if(version!==state.renderVersion || state.mode!=='public')return;
+    state.publicData=data;state.publicProject=data.project?.id || null;state.publicCohort=data.cohort_id;
+    $('#root').innerHTML=publicShell(data,publicContent(data));
+  } catch(err) {
+    if(version===state.renderVersion && state.mode==='public')$('#main').innerHTML=pageHead('ภาพรวมโครงการ','ข้อมูลและผลการดำเนินงาน')+`<div class="error" role="alert">${esc(err.message)}</div><div class="below">${btn('ลองโหลดอีกครั้ง','public-dashboard','arrow')}</div>`;
+  }
+}
+
 async function overviewPage() {
   const {report,sessions,courses,roster} = await api('/views/overview?' + new URLSearchParams({project_id:state.project,cohort_id:state.cohort}));
   state.pageData = { report, sessions, courses };
@@ -1050,7 +1100,7 @@ function courseForm(c = {}) {
       ["ready", "ตรวจทานแล้ว / พร้อมใช้"],
     ],
     c.status || "draft",
-  )}</div>`;
+  )}</div><p class="small muted">รายวิชาที่พร้อมใช้จะแสดงชื่อวิชา กำหนดการ สถานที่ และผลการเข้าร่วมแบบสรุปบนแดชบอร์ดสาธารณะ ส่วนรายวิชาร่างจะยังไม่แสดง</p>`;
 }
 function addCourse(c = null) {
   showDialog(
@@ -1433,12 +1483,13 @@ document.addEventListener("submit", async (e) => {
     button.disabled = true;
     try {
       const result = await api("/auth/login", { method: "POST", body: d });
+      if (!form.isConnected || state.mode!=="login") return;
       csrf = result.csrf_token;
       await loadMeta(result.metadata);
       await render();
     } catch (err) {
-      $("#login-error").textContent = err.message;
-      $("#login-error").classList.remove("hidden");
+      if ($("#login-error")) {$("#login-error").textContent = err.message;
+      $("#login-error").classList.remove("hidden");}
     } finally {
       button.disabled = false;
     }
@@ -1498,6 +1549,11 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", async (e) => {
   try {
+    if (e.target.id === 'public-project' || e.target.id === 'public-cohort') {
+      if (e.target.id === 'public-project') {state.publicProject=Number(e.target.value);state.publicCohort=null;}
+      else state.publicCohort=e.target.value ? Number(e.target.value) : null;
+      await renderPublic();return;
+    }
     if (e.target.closest("#activity-filter")) {
       clearActivityPreview();
       updateActivityChoices();
@@ -1538,9 +1594,18 @@ document.addEventListener("change", async (e) => {
   }
 });
 document.addEventListener("click", async (e) => {
+  if (e.target.closest('.public-shell .nav-item[href]')) $('.shell')?.classList.remove('menu-open');
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   try {
+    if (b.dataset.action === 'public-dashboard') {await renderPublic();return;}
+    if (b.dataset.action === 'staff-portal') {
+      if (window.ONG_CONFIG?.mode==='cloud' && !cloudSession) {renderLogin();return;}
+      const version=++state.renderVersion;
+      try {await loadMeta();if(version!==state.renderVersion)return;state.page='overview';await render();}
+      catch(err) {if(version===state.renderVersion)renderLogin(err.code==='UNAUTHENTICATED'?'':err.message);}
+      return;
+    }
     if (b.dataset.nav) {
       state.page = b.dataset.nav;
       state.query = "";
@@ -1577,7 +1642,8 @@ document.addEventListener("click", async (e) => {
       await api("/auth/logout", { method: "POST", body: {} });
       csrf = "";
       state.meta = null;
-      renderLogin();
+      state.project = state.cohort = state.session = null;
+      await renderPublic();
       return;
     }
     if (action === "refresh") {
@@ -1792,13 +1858,4 @@ document.addEventListener("click", async (e) => {
     toast(err.message);
   }
 });
-if (window.ONG_CONFIG?.mode === "cloud" && !cloudSession) {
-  renderLogin();
-} else {
-  try {
-    await loadMeta();
-    await render();
-  } catch (e) {
-    renderLogin(e.code === "UNAUTHENTICATED" ? "" : e.message);
-  }
-}
+await renderPublic();

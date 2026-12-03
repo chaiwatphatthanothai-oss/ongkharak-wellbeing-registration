@@ -129,3 +129,14 @@ test('Cloud activity evidence exports use the same scopes, CSV transport and per
  assert.equal(post('/activity-exports',{filters,format:'csv'}).status,403);
  f.db.close();
 });
+
+test('Cloud public dashboard is anonymous and isolated from private routes',()=>{
+ const f=fixture();
+ const publicResult=f.call('/public/dashboard');assert.equal(publicResult.ok,true);assert.deepEqual(publicResult.data.projects,[]);
+ for(const path of ['/me','/members','/users','/reports/summary','/read-batch','/views/overview'])assert.equal(f.call(path).status,401,path);
+ assert.equal(f.call('/projects','POST',{fiscal_year:2570,name:'Unauthorized'}).status,401);
+ assert.equal(f.call('/public/dashboard','POST',{}).status,401);
+ const token=f.login();const project=f.call('/projects','POST',{fiscal_year:2570,name:'Public project'},token).data;
+ const result=f.call('/public/dashboard');assert.equal(result.data.projects[0].id,project.id);assert.equal('budget_satang' in result.data.projects[0],false);assert.equal('user' in result.data,false);
+ f.db.close();
+});

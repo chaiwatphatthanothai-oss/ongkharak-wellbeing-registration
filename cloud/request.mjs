@@ -1,3 +1,4 @@
+import { publicDashboard } from '../server/public-dashboard.mjs';
 import { transaction, insert, now, audit } from './db.mjs';
 import { token, digest, verifyPassword, hashPassword } from './security.mjs';
 import { ApiError, fail, text } from '../server/validation.mjs';
@@ -7,6 +8,7 @@ export function request(db, envelope, config) {
   try {
     const { method, path: route, body: b = {}, query = {}, sessionToken, idempotencyKey } = envelope;
     if (!['GET','POST','PATCH','PUT','DELETE'].includes(method) || typeof route !== 'string' || !route.startsWith('/') || !b || typeof b !== 'object' || Array.isArray(b)) fail(400,'INVALID_REQUEST','รูปแบบคำขอไม่ถูกต้อง');
+    if (route === '/public/dashboard' && method === 'GET') return {ok:true,data:publicDashboard(db,query)};
     const mutating = method !== 'GET';
     const auth = typeof sessionToken === 'string' && sessionToken.length <= 128 ? db.prepare('SELECT s.*,u.username,u.display_name,u.role,u.permissions,u.active FROM auth_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1').get(digest(sessionToken), now()) : null;
     if (route === '/auth/login' && method === 'POST') {

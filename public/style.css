@@ -1702,3 +1702,32 @@ dialog::backdrop {
   .activity-signature-table th, .activity-signature-table td { font-size: 10pt; padding: 4px !important; }
   .activity-paper-header h2 { font-size: 14pt; }
 }
+
+/* Public dashboard shares the project identity, with a separate staff entrance. */
+.public-access { display: flex; gap: 12px; align-items: center; }
+.public-shell a.nav-item { text-decoration: none; }
+.public-staff-link { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 18px; }
+.public-progress-number { font-family: var(--font-heading); color: #166c84; font-size: 48px; margin: 8px 0 20px; }
+.public-progress-number span { font: 18px var(--font-body); color: var(--muted); }
+.public-domain { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 12px 0; }
+.public-domain + .public-domain { border-top: 1px solid var(--line); }
+.public-domain .stat-icon { color: #1885a3; background: #edf8fb; }
+.public-domain:nth-child(2) .stat-icon { color: #ba6a98; background: #fbeef5; }
+.public-domain:nth-child(3) .stat-icon { color: #b78b34; background: #fff7e6; }
+.public-domain:nth-child(4) .stat-icon { color: #8264b1; background: #f4effb; }
+.public-monthly { display: grid; gap: 16px; }
+.public-month-row { display: grid; grid-template-columns: 110px minmax(60px,1fr) 55px 80px; align-items: center; gap: 12px; }
+.public-month-row strong { text-align: right; font-variant-numeric: tabular-nums; }
+.public-shell #public-results, .public-shell #public-activities { scroll-margin-top: 24px; }
+.public-shell .welcome { margin-top: 0; }
+@media (max-width: 760px) {
+  .public-access .pill { display: none; }
+  .public-access .btn { font-size: 11px; padding: 7px; }
+  .public-shell .topbar { gap: 8px; flex-wrap: wrap; }
+  .public-access { margin-left: auto; }
+  .public-shell .context { order: 3; flex: 1 0 100%; min-width: 0; }
+  .public-shell .context select { flex: 1; width: 0; max-width: 100%; min-width: 0; }
+  .public-month-row { grid-template-columns: 90px minmax(50px,1fr) 40px; gap: 8px; }
+  .public-month-row > .muted { grid-column: 2 / 4; }
+  .public-shell .card-head { gap: 10px; flex-wrap: wrap; }
+}

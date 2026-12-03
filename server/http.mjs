@@ -1,3 +1,4 @@
+import { publicDashboard } from './public-dashboard.mjs';
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve, extname } from "node:path";
@@ -107,6 +108,10 @@ export function createApp(db, config = {}) {
           fail(415, "JSON_REQUIRED", "ต้องส่งข้อมูลแบบ JSON");
       }
       const b = mutating ? await body(req) : {};
+      if (route === "/public/dashboard" && method === "GET") {
+        json(res,200,{data:publicDashboard(db,Object.fromEntries(url.searchParams))});
+        return;
+      }
       const sessionCookie = (req.headers.cookie || "")
         .split(";")
         .map((s) => s.trim())
